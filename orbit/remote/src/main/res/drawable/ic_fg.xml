@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orbit ring with a remote: 108dp adaptive-icon foreground (safe zone 66dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#FF6EA8FF" android:strokeWidth="4"
+        android:pathData="M28,58a26,11 0,1 0,52 -8a26,11 0,1 0,-52 8z" />
+    <path android:fillColor="#FFF2F4F8" android:pathData="M45,34h18a4,4 0,0 1,4 4v34a4,4 0,0 1,-4 4h-18a4,4 0,0 1,-4 -4v-34a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FF1B2233" android:pathData="M54,46m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path android:fillColor="#FF6EA8FF" android:pathData="M54,46m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path android:fillColor="#FF1B2233" android:pathData="M48,58h4v4h-4zM56,58h4v4h-4zM48,66h4v4h-4zM56,66h4v4h-4z" />
+</vector>

@@ -1,0 +1,17 @@
+# Local TV address and device reports
+tv-ip.txt
+reports/
+
+# Third-party installers (only the Orbit Remote app is ours)
+apks/*
+!apks/OrbitRemote-*.apk
+
+# Build output and local config
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+*.keystore
+*.jks

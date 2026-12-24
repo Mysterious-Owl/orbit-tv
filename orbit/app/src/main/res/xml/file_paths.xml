@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Files sent from the phone, plus anything opened from Orbit Files (internal storage and USB). -->
+    <external-path name="storage" path="." />
+    <root-path name="usb" path="/storage" />
+</paths>

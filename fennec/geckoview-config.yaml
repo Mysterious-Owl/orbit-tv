@@ -1,0 +1,19 @@
+# Memory settings for Fennec (Firefox) on a 1 GB TV.
+# Pushed to /data/local/tmp/org.mozilla.fennec_fdroid-geckoview-config.yaml
+# GeckoView reads it because Fennec is set as the "debug app":
+#   adb shell am set-debug-app --persistent org.mozilla.fennec_fdroid
+prefs:
+  # One web content process instead of one per tab
+  dom.ipc.processCount: 1
+  dom.ipc.processCount.webIsolated: 1
+  fission.autostart: false
+  # Don't start a spare content process in advance
+  dom.ipc.processPrelaunch.enabled: false
+  # Draw in the main process instead of a separate GPU process
+  layers.gpu-process.enabled: false
+  # Smaller caches
+  browser.cache.memory.capacity: 16384
+  browser.sessionhistory.max_total_viewers: 0
+  image.mem.max_decoded_image_kb: 32768
+  # Don't keep closed tabs in memory
+  browser.sessionstore.max_tabs_undo: 0

@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Orbit</string>
+    <string name="settings">Orbit settings</string>
+    <string name="accessibility_label">Orbit phone remote</string>
+    <string name="accessibility_description">Lets the Orbit phone remote press Back/Home, move around and type text on the TV. Orbit only acts when you use the remote page on your phone.</string>
+    <string name="screensaver_label">Orbit clock</string>
+    <string name="favourites">Favourites</string>
+    <string name="all_apps">All apps</string>
+    <string name="connect_phone">Connect phone</string>
+    <string name="browser_name">Browser</string>
+    <string name="files_name">Files</string>
+    <string name="notification_title">Phone remote is on</string>
+</resources>
