@@ -10,6 +10,7 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
@@ -25,13 +26,15 @@ import java.io.DataInputStream
 import java.io.EOFException
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
 
 /**
  * Screen sharing receiver: a phone (Orbit Remote app) sends its screen as H.264 video, plus
  * raw PCM sound, over one TCP connection on port [PORT]. [CastActivity] shows it full screen.
  *
  * Protocol (big-endian):
- *   phone -> TV  "ORBITCAST 1 <pin> <device name>\n"        TV -> phone  "OK\n" or "ERR <reason>\n"
+ *   phone -> TV  "ORBITCAST 2 <token> <device name>\n"      TV -> phone  "OK\n" or "ERR <reason>\n"
+ *   (the token is the one the phone got when it paired, see [PhoneAuth])
  *   then packets: type (1 byte), length (4 bytes), payload
  *     1 size   : int width, int height
  *     2 config : H.264 codec config (SPS/PPS)
@@ -49,8 +52,8 @@ object Cast {
     @Volatile var pendingName = ""
     @Volatile private var current: Socket? = null
     private var server: ServerSocket? = null
-    @Volatile private var failed = 0
-    @Volatile private var lockedUntil = 0L
+    /** Phones that have not shown their token yet: 5 s, and only a few at a time. */
+    private val lobby = Lobby<Socket>(8, 3, 5000, SystemClock::elapsedRealtime) { try { it.close() } catch (_: Exception) {} }
 
     fun start(ctx: Context) {
         if (server != null) return
@@ -58,9 +61,11 @@ object Cast {
         Thread({
             try {
                 val ss = ServerSocket(PORT)
+                ss.soTimeout = 1000   // to look for connections that took too long
                 server = ss
                 while (!ss.isClosed) {
-                    val s = ss.accept()
+                    val s = try { ss.accept() } catch (_: SocketTimeoutException) { lobby.expire(); continue }
+                    if (!lobby.enter(s, s.inetAddress?.hostAddress.orEmpty())) { s.close(); continue }
                     Thread({ handshake(app, s) }, "cast-hello").start()
                 }
             } catch (e: Exception) {
@@ -88,16 +93,14 @@ object Cast {
             val line = readLine(s) ?: return s.close()
             val parts = line.split(' ', limit = 4)
             val out = s.getOutputStream()
-            val now = System.currentTimeMillis()
             when {
                 parts.size < 3 || parts[0] != "ORBITCAST" -> { s.close(); return }
-                now < lockedUntil -> { out.write("ERR Too many wrong PINs. Wait a minute.\n".toByteArray()); s.close(); return }
-                parts[2] != Prefs(ctx).pin -> {
-                    if (++failed >= 10) { failed = 0; lockedUntil = now + 60_000 }
-                    out.write("ERR Wrong PIN\n".toByteArray()); s.close(); return
+                parts[1] == "1" -> { out.write("ERR ${RemoteServer.OLD_PHONE}\n".toByteArray()); s.close(); return }
+                Phones.auth(ctx).find(parts[2]) == null -> {
+                    out.write("ERR This phone is not paired with the TV. Open Orbit Remote to pair it.\n".toByteArray()); s.close(); return
                 }
             }
-            failed = 0
+            lobby.leave(s)
             out.write("OK\n".toByteArray()); out.flush()
             s.soTimeout = 20_000            // the phone sends at least ~10 frames a second; silence = gone
             end()                            // one share at a time: the newest wins
@@ -109,6 +112,8 @@ object Cast {
         } catch (e: Exception) {
             Log.w(TAG, "Handshake failed", e)
             try { s.close() } catch (_: Exception) {}
+        } finally {
+            lobby.leave(s)
         }
     }
 

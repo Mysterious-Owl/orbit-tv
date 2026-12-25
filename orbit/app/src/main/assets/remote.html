@@ -9,21 +9,20 @@
   :root { --bg:#10131c; --card:#1b2233; --card2:#252e44; --text:#f2f4f8; --dim:#9aa3b5; --accent:#6ea8ff; --bad:#ff7a7a; --good:#7ee0a1; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  body { padding:12px 14px 90px; max-width:560px; margin:0 auto; user-select:none; -webkit-user-select:none; }
+  body { padding:12px 18px 90px; max-width:560px; margin:0 auto; user-select:none; -webkit-user-select:none; }
   header { display:flex; align-items:center; justify-content:space-between; margin:4px 2px 12px; gap:10px; }
-  header h1 { font-size:20px; margin:0; font-weight:600; flex:1; }
-  #status { font-size:13px; color:var(--dim); display:flex; align-items:center; gap:6px; background:var(--card); padding:6px 10px; border-radius:20px; max-width:55vw; }
+  header h1 { font-size:19px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; margin:0; font-weight:600; flex:1; }
+  #status { font-size:14px; color:var(--dim); display:flex; align-items:center; gap:10px; padding:6px 0; max-width:55vw; }
   #status span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #status i { width:8px; height:8px; border-radius:50%; background:#c9a64a; flex:none; }
-  #status.ok i { background:var(--good); box-shadow:0 0 6px var(--good); }
+  #status i { width:9px; height:9px; border-radius:50%; background:#c9a64a; flex:none; }
+  #status.ok i { background:var(--good); }
   #status.bad { color:var(--bad); } #status.bad i { background:var(--bad); }
   .tab { display:none; } .tab.on { display:block; animation:fade .15s; }
   @keyframes fade { from { opacity:.4; } to { opacity:1; } }
-  nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:#0b0e15f2; backdrop-filter:blur(8px); border-top:1px solid #222a3c; padding-bottom:env(safe-area-inset-bottom); z-index:5; }
-  nav button { flex:1; background:none; border:0; color:var(--dim); padding:8px 0 10px; font-size:11px; }
-  nav button b { display:block; width:46px; height:28px; margin:0 auto 3px; border-radius:14px; display:flex; align-items:center; justify-content:center; transition:background .15s; }
-  nav button.on { color:var(--text); }
-  nav button.on b { background:#2a3b5f; color:var(--accent); }
+  nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--bg); padding:0 6px env(safe-area-inset-bottom); z-index:5; }
+  nav button { flex:1; background:none; border:0; color:var(--dim); padding:6px 0 10px; font-size:12px; }
+  nav button b { display:block; height:26px; margin:0 auto 2px; display:flex; align-items:center; justify-content:center; font-weight:400; }
+  nav button.on { color:var(--accent); }
   .i { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle; flex:none; }
   .i .f { fill:currentColor; }
   .btn .i { margin-top:-3px; }
@@ -33,16 +32,32 @@
   .btn:active, .pad button:active { background:var(--card2); transform:scale(.97); }
   .btn.small { padding:7px 12px; font-size:13px; border-radius:10px; }
   .row { display:flex; gap:10px; margin:10px 0; } .row > * { flex:1; }
-  .pad { position:relative; width:min(74vw,280px,36dvh); aspect-ratio:1; margin:6px auto 14px; border-radius:50%; background:var(--card); }
-  .pad button { position:absolute; background:transparent; border:0; font-size:26px; color:var(--dim); border-radius:50%; width:33%; height:33%; display:flex; align-items:center; justify-content:center; }
-  .pad button .i { width:30px; height:30px; }
+  .pad { position:relative; width:var(--pad); height:var(--pad); flex:none; border-radius:50%; background:var(--card); }
+  .pad button { position:absolute; background:transparent; border:0; font-size:26px; color:var(--text); border-radius:50%; width:33%; height:33%; display:flex; align-items:center; justify-content:center; }
+  .pad button .i { width:24px; height:24px; }
   .mini { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0; }
   .mini .btn { padding:12px 6px; }
   .sw { display:flex; align-items:center; gap:12px; background:var(--card); border-radius:14px; padding:12px; }
   .sw input { width:20px; height:20px; accent-color:var(--accent); flex:none; }
   .pad .up { top:0; left:33.5%; } .pad .down { bottom:0; left:33.5%; }
   .pad .left { left:0; top:33.5%; } .pad .right { right:0; top:33.5%; }
-  .pad .ok { top:33.5%; left:33.5%; background:var(--card2); color:var(--text); font-size:18px; font-weight:600; }
+  .pad .ok { top:33%; left:33%; width:34%; height:34%; background:var(--accent); color:#0b1020; font-size:20px; font-weight:700; }
+  .pad .ok:active { background:#a9caff; }
+  /* Remote tab: everything you press sits at the bottom, where the thumb is */
+  #t-remote { --pad:min(65.5vw,264px,36dvh); }
+  #t-remote .i .f { fill:none; } .keys .btn .i, #playcard .btn .i { margin-top:0; }
+  .thumb { display:grid; gap:14px; margin-top:auto; padding-top:10px; }
+  .keys { display:flex; gap:10px; } .keys .btn { flex:1; min-width:0; min-height:58px; padding:0 4px; border-radius:20px; } .keys.low .btn { min-height:48px; }
+  .keys .btn.tall { flex-direction:column; gap:4px; min-height:62px; font-size:14px; font-weight:500; }
+  .keys .btn.tall .i { margin:0; } .keys .btn.tall .i + span { margin:0; }
+  .keys .btn.on { background:var(--accent); color:#0b1020; }
+  .steer { display:flex; justify-content:space-between; max-width:380px; width:100%; margin:0 auto; }
+  .rocker { display:flex; flex-direction:column; width:72px; height:var(--pad); border-radius:36px; background:var(--card); overflow:hidden; }
+  .rocker button { flex:1; background:none; border:0; display:flex; align-items:center; justify-content:center; }
+  .rocker button:active { background:var(--card2); } .rocker .mu { color:#a9b2c4; }
+  .rocker .i { width:24px; height:24px; }
+  #t-remote .typer { display:none; margin:0 0 8px; } #t-remote.typing .typer { display:flex; }
+  #t-remote .typer .btn { min-height:48px; }
   textarea, input[type=text] { width:100%; background:var(--card); color:var(--text); border:1px solid #2c3650; border-radius:14px; padding:12px; font:inherit; user-select:text; -webkit-user-select:text; }
   textarea { min-height:70px; resize:vertical; }
   .primary { background:var(--accent); color:#0b1020; font-weight:600; }
@@ -86,16 +101,23 @@
   #sheet .box > b { display:block; margin:2px 4px 12px; word-break:break-all; }
   #sheet .box button { display:block; width:100%; margin:8px 0; }
   .kbd { display:none; }
+  body.ask nav, body.ask #getapp { display:none !important; }
+  #oldapp { display:none; margin-top:30px; } body.oldapp #oldapp { display:block; }
+  #getapp { display:flex; align-items:center; gap:6px; margin:0 0 8px; background:var(--card); border-radius:14px; padding-left:14px; font-size:14px; }
+  #getapp span { flex:1; } #getapp button { background:none; border:0; min-height:48px; min-width:44px; padding:0 8px; color:var(--accent); }
   /* Phone: the Remote tab fits one screen, no scrolling */
   @media (max-width: 999px) {
     body.fit { height:100dvh; overflow:hidden; overscroll-behavior:none; }
-    #t-remote .row { margin:8px 0; } #t-remote .btn { padding:11px 8px; }
-    #t-remote .typer { margin-top:12px; }
     body.fit { display:flex; flex-direction:column; }
-    body.fit main { flex:1; min-height:0; }
-    body.fit #t-touch.on { display:flex; flex-direction:column; height:100%; }
+    body.fit main { flex:1; min-height:0; display:flex; flex-direction:column; }
+    body.fit #t-touch.on, body.fit #t-remote.on { display:flex; flex-direction:column; flex:1; min-height:0; }
+    body.fit { padding-bottom:calc(var(--navh,64px) + 10px); }
+    body.fit #t-remote.on { overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
     body.fit #touch { flex:1; height:auto; min-height:120px; }
   }
+  /* Short screens, or a playing card above the buttons: tighten up so everything still fits */
+  @media (max-width: 999px) and (max-height: 600px) { #t-remote { --pad:min(60vw,31dvh); } .thumb { gap:8px; } .keys .btn, .keys .btn.tall { min-height:48px; font-size:13px; gap:1px; } body.playing #t-remote { --pad:min(60vw,27dvh) !important; } }
+  @media (max-width: 999px) and (max-height: 720px) { body.playing #t-remote { --pad:min(60vw,30dvh); } body.playing .thumb { gap:8px; } body.playing .keys .btn, body.playing .keys .btn.tall { min-height:48px; font-size:13px; gap:1px; } }
   .typer { display:flex; gap:8px; margin:14px 0 0; } .typer input { flex:1; min-width:0; }
   .typer .btn { flex:none; padding:0 14px; }
   .chips { display:flex; gap:8px; margin:10px 0; } .chips .btn { flex:1; padding:10px 6px; font-size:14px; }
@@ -136,6 +158,10 @@
   body.files #toast { bottom:calc(var(--navh,64px) + 140px); }
   body.files.hassel { padding-bottom:230px; }
   .selcard b { flex:1; font-weight:500; }
+  .playcard { flex:none; } .playcard .top { display:flex; align-items:center; gap:12px; }
+  .playcard .top > .tx { flex:1; min-width:0; background:none; border:0; padding:0; text-align:left; display:block; }
+  .playcard .top .btn { flex:none; width:48px; height:48px; margin:-6px -8px; padding:0; background:none; }
+  #playcard { border-radius:20px; padding:12px 14px; background:#22325a; } #playcard .i .f { fill:none; } #playcard .pbar { margin-top:8px; }
   .playcard .tt { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .playcard small { color:var(--dim); }
   .ctl { display:flex; gap:8px; margin-top:10px; } .ctl .btn { flex:1; padding:10px 0; background:#ffffff14; }
@@ -145,13 +171,15 @@
   /* ---------- Laptop mode: wide screens get two panes and keyboard control ---------- */
   @media (min-width: 1000px) {
     body { max-width:1500px; padding:16px 24px 24px 110px; }
-    nav { top:0; bottom:0; right:auto; width:90px; flex-direction:column; border-top:0; border-right:1px solid #222a3c; padding-top:20px; }
-    nav button { flex:none; padding:14px 0; font-size:12px; }
+    nav { top:0; bottom:0; right:auto; width:90px; flex-direction:column; padding:20px 0 0; border-top:0; border-right:1px solid #222a3c; }
+    nav button { flex:none; padding:14px 0; }
     nav button[data-tab="screen"] { display:none; }
     main { display:grid; grid-template-columns:minmax(380px,520px) 1fr; gap:28px; align-items:start; }
-    #t-screen { display:block !important; grid-column:2; grid-row:1; position:sticky; top:16px; }
-    .tab.on:not(#t-screen) { grid-column:1; grid-row:1; }
+    #t-screen { display:block !important; grid-column:2; grid-row:1 / span 2; position:sticky; top:16px; }
+    .tab.on:not(#t-screen) { grid-column:1; grid-row:2; }
     .kbd { display:block; }
+    main { grid-template-rows:auto 1fr; } #playcard { grid-column:1; grid-row:1; margin-bottom:14px; }
+    #t-remote { --pad:256px; } #t-remote .typer { display:flex; } #typekey { display:none; }
     #toast { bottom:30px; }
     .selcard { left:110px; right:auto; width:min(520px,40vw); bottom:76px; margin:0; }
     #filebar { left:110px; right:auto; width:min(520px,40vw); bottom:16px; border:1px solid #222a3c; border-radius:14px; }
@@ -164,6 +192,10 @@
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
   <symbol id="i-enter" viewBox="0 0 24 24"><path d="M20 5v6a4 4 0 0 1-4 4H5"/><path d="M9 11l-4 4 4 4"/></symbol>
   <symbol id="i-land" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="2"/><path d="M18 3l2 2-2 2M20 5H9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
   <symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v4M15 4h4a1 1 0 0 1 1 1v4M9 20H5a1 1 0 0 1-1-1v-4M15 20h4a1 1 0 0 0 1-1v-4"/></symbol>
   <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/></symbol>
   <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
@@ -172,7 +204,9 @@
   <symbol id="i-next" viewBox="0 0 24 24"><path class="f" d="M5 5v14l11-7z"/><path d="M19 5v14"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect class="f" x="6" y="6" width="12" height="12" rx="1"/></symbol>
   <symbol id="i-pp" viewBox="0 0 24 24"><path class="f" d="M6 4v16l13-8z"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><path class="f" d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></symbol>
   <symbol id="i-openbox" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path class="f" d="M10 8l6 4-6 4z"/></symbol>
   <symbol id="i-remote" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 14h4M10 17.5h4"/></symbol>
   <symbol id="i-touch" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M12 17v3M8 21h8"/><path class="f" d="M10 7l5 3-2.2.6-1 2.2z"/></symbol>
@@ -212,47 +246,81 @@
   <symbol id="i-uparrow" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
 </svg>
-<header><h1>Orbit Remote</h1><span id="status"><i></i><span id="stxt">connecting...</span></span><button class="btn small" id="tvsbtn" style="display:none" onclick="OrbitApp.switchTv()">TVs</button></header>
-<p class="hint" id="getapp" style="display:none">&#128241; <a style="color:var(--accent)" id="getapplink" href="#">Get the Orbit Remote app</a> for Android: phone volume buttons, Share to TV, notification remote.</p>
+<header><h1 id="tvname">Orbit Remote</h1><span id="status"><i></i><span id="stxt">connecting...</span></span><button class="btn small" id="tvsbtn" style="display:none" onclick="OrbitApp.switchTv()">TVs</button></header>
+<div id="getapp" style="display:none"><span>Orbit Remote app</span><button onclick="openInApp()">Open in the app</button><button onclick="getApp()">Get it</button><button onclick="$('getapp').style.display='none'" aria-label="Hide this"><svg class="i" style="color:var(--dim)"><use href="#i-close"/></svg></button></div>
 
 <div id="pinbox">
-  <p>Enter the PIN shown on the TV (Orbit home &rarr; Connect phone).</p>
-  <input id="pin" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit PIN">
+  <p id="pinmsg"></p>
+  <input id="pin" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6-digit code" aria-label="6-digit pairing code" onkeydown="if(event.key==='Enter'){event.preventDefault();savePin()}">
   <div class="row"><button class="btn primary" onclick="savePin()">Connect</button></div>
+  <p class="hint">On the TV: Orbit home &rarr; Phone. You can also scan the square code there with your camera.</p>
+</div>
+
+<!-- Shown by a phone app from before every phone had its own token -->
+<div id="oldapp">
+  <p><b>Update the Orbit Remote app</b></p>
+  <p>Orbit on the TV was updated. This app is too old for it.</p>
+  <ol><li>Tap <b>Get the new app</b> and install it over this one.</li><li>On the TV, open <b>Phone</b> on the home screen.</li><li>Open the app and enter the code the TV shows. You do this only once.</li></ol>
+  <div class="row"><button class="btn primary" onclick="getApp()">Get the new app</button></div>
 </div>
 
 <main id="app">
+  <!-- What Orbit's own player is playing (Remote and Files tabs) -->
+  <div class="playcard" id="playcard" style="display:none">
+    <div class="top">
+      <svg class="i"><use href="#i-pp"/></svg>
+      <button class="tx" id="pmore" onclick="moreCtl()" aria-expanded="false" title="More player buttons"><div class="tt" id="ptitle"></div><div class="pbar"><i id="pbar"></i></div></button>
+      <button class="btn" id="pplay" onclick="pcmd('toggle')" aria-label="Play / pause"><svg class="i"><use href="#i-pause"/></svg></button>
+    </div>
+    <small id="psub" style="display:block;margin-top:8px"></small>
+    <div class="ctl" id="pctl">
+      <button class="btn" onclick="pcmd('prev')" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button>
+      <button class="btn" onclick="pcmd('next')" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="btn" id="ploop" onclick="cycleLoop()" aria-label="Repeat"><svg class="i"><use href="#i-loop"/></svg></button>
+      <button class="btn" onclick="pcmd('stop')" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></button>
+    </div>
+  </div>
+
   <!-- REMOTE -->
   <section class="tab on" id="t-remote">
-    <div class="pad">
-      <button class="up" data-k="up" aria-label="Up"><svg class="i"><use href="#i-up"/></svg></button>
-      <button class="left" data-k="left" aria-label="Left"><svg class="i"><use href="#i-left"/></svg></button>
-      <button class="ok" data-k="ok">OK</button>
-      <button class="right" data-k="right" aria-label="Right"><svg class="i"><use href="#i-right"/></svg></button>
-      <button class="down" data-k="down" aria-label="Down"><svg class="i"><use href="#i-down"/></svg></button>
-    </div>
-    <div class="row">
-      <button class="btn" data-k="back"><svg class="i"><use href="#i-back"/></svg><span>Back</span></button>
-      <button class="btn" data-k="home"><svg class="i"><use href="#i-home"/></svg><span>Home</span></button>
-      <button class="btn" data-k="recents"><svg class="i"><use href="#i-recent"/></svg><span>Recent</span></button>
-    </div>
-    <div class="row">
-      <button class="btn" data-k="voldown" aria-label="Volume down"><svg class="i"><use href="#i-voldown"/></svg></button>
-      <button class="btn" data-k="mute" aria-label="Mute"><svg class="i"><use href="#i-mute"/></svg></button>
-      <button class="btn" data-k="volup" aria-label="Volume up"><svg class="i"><use href="#i-volup"/></svg></button>
-    </div>
-    <div class="row">
-      <button class="btn" data-k="rewind" aria-label="Rewind"><svg class="i"><use href="#i-rew"/></svg></button>
-      <button class="btn" data-k="playpause" aria-label="Play / pause"><svg class="i"><use href="#i-play"/></svg></button>
-      <button class="btn" data-k="forward" aria-label="Fast forward"><svg class="i"><use href="#i-ff"/></svg></button>
-      <button class="btn" data-k="menu" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
-    </div>
     <div class="typer">
       <input id="text" type="text" placeholder="Type on the TV..." enterkeyhint="send" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();sendText('set', true)}">
       <button class="btn" onclick="sendText('append')" title="Add to what is in the TV text box">Add</button>
       <button class="btn primary" onclick="sendText('set', true)" title="Replace the text and press Enter">Send</button>
     </div>
     <p class="hint" id="acc-hint" style="display:none">Arrows, OK, Back and typing need TV Settings &rarr; Device Preferences &rarr; Accessibility &rarr; <b>Orbit phone remote</b> turned on.</p>
+    <div class="thumb">
+      <div class="keys">
+        <button class="btn" data-k="back" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+        <button class="btn" data-k="home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></button>
+        <button class="btn" id="typekey" onclick="toggleTyping()" aria-label="Type on the TV" aria-expanded="false"><svg class="i"><use href="#i-keys"/></svg></button>
+      </div>
+      <div class="steer">
+        <div class="pad">
+          <button class="up" data-k="up" aria-label="Up"><svg class="i"><use href="#i-up"/></svg></button>
+          <button class="left" data-k="left" aria-label="Left"><svg class="i"><use href="#i-left"/></svg></button>
+          <button class="ok" data-k="ok">OK</button>
+          <button class="right" data-k="right" aria-label="Right"><svg class="i"><use href="#i-right"/></svg></button>
+          <button class="down" data-k="down" aria-label="Down"><svg class="i"><use href="#i-down"/></svg></button>
+        </div>
+        <div class="rocker">
+          <button data-k="volup" aria-label="Volume up"><svg class="i"><use href="#i-plus"/></svg></button>
+          <button class="mu" data-k="mute" aria-label="Mute"><svg class="i"><use href="#i-mute"/></svg></button>
+          <button data-k="voldown" aria-label="Volume down"><svg class="i"><use href="#i-minus"/></svg></button>
+        </div>
+      </div>
+      <div class="keys low">
+        <button class="btn" data-k="rewind" aria-label="Rewind"><svg class="i"><use href="#i-rew"/></svg></button>
+        <button class="btn" data-k="playpause" aria-label="Play / pause"><svg class="i"><use href="#i-pp"/></svg></button>
+        <button class="btn" data-k="forward" aria-label="Fast forward"><svg class="i"><use href="#i-ff"/></svg></button>
+        <button class="btn" data-k="menu" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+      </div>
+      <div class="keys">
+        <button class="btn tall" onclick="launch('dev.orbit.launcher.youtube','YouTube')"><svg class="i"><use href="#i-pp"/></svg><span>YouTube</span></button>
+        <button class="btn tall" onclick="launch('dev.orbit.launcher.browser','Browser')"><svg class="i"><use href="#i-globe"/></svg><span>Browser</span></button>
+        <button class="btn tall" onclick="launch('com.android.tv','Live TV')"><svg class="i"><use href="#i-tv"/></svg><span>Live TV</span></button>
+      </div>
+    </div>
     <p class="hint kbd"><b>Keyboard:</b> arrows move, Enter = OK, Esc = Back, Home key or H = Home, Space = play/pause, +/&minus; = volume. Click &ldquo;Type mode&rdquo; to send letters straight to the TV.
       <button class="btn small" id="typemode" onclick="toggleTypeMode()">Type mode: off</button></p>
   </section>
@@ -316,10 +384,11 @@
       <button class="btn" data-k="down" aria-label="Down"><svg class="i"><use href="#i-down"/></svg></button>
       <button class="btn" data-k="volup" aria-label="Volume up"><svg class="i"><use href="#i-volup"/></svg></button>
     </div>
-    <p class="hint">Speed: Saver (less work for the TV), Normal (about 1 picture a second), Fast (about 2). Netflix-type protected video shows black (an Android rule). Needs Orbit Agent.</p>
+    <p class="hint">Speed: Saver (less work for the TV), Normal (about 1 picture a second), Fast (about 2). Netflix-type protected video shows black (an Android rule). Needs Full control (System tab).</p>
   </section>
   <!-- APPS -->
   <section class="tab" id="t-apps">
+    <div class="row" style="margin-top:0"><button class="btn" data-k="recents"><svg class="i"><use href="#i-recent"/></svg><span>Recent apps on the TV</span></button></div>
     <h2>Inputs</h2>
     <div class="apps" id="inputs"></div>
     <h2>Favourites</h2>
@@ -330,17 +399,6 @@
 
   <!-- FILES -->
   <section class="tab" id="t-files">
-    <div class="playcard" id="playcard" style="display:none">
-      <div class="tt" id="ptitle"></div><small id="psub"></small>
-      <div class="pbar"><i id="pbar"></i></div>
-      <div class="ctl">
-        <button class="btn" onclick="pcmd('prev')" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button>
-        <button class="btn" id="pplay" onclick="pcmd('toggle')" aria-label="Play / pause"><svg class="i"><use href="#i-pause"/></svg></button>
-        <button class="btn" onclick="pcmd('next')" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button>
-        <button class="btn" id="ploop" onclick="cycleLoop()" aria-label="Repeat"><svg class="i"><use href="#i-loop"/></svg></button>
-        <button class="btn" onclick="pcmd('stop')" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></button>
-      </div>
-    </div>
     <div class="selcard" id="selcard" style="display:none">
       <b id="seltext"></b>
       <button class="btn small" id="selloop" onclick="selLoop()"><svg class="i"><use href="#i-loop"/></svg></button>
@@ -369,21 +427,23 @@
     <div class="list" id="volumes"></div>
     <h2>Biggest apps</h2>
     <div class="list" id="bigapps"></div>
-    <div id="quickrow" style="display:none">
-      <h2>This phone</h2>
-      <label class="sw"><input type="checkbox" id="quick" onchange="OrbitApp.setNotificationRemote(this.checked)"><span>Remote in the notification bar<br><small class="hint" style="margin:0">Volume, play/pause, Back and Home without opening the app</small></span></label>
-      <div class="row"><button class="btn" onclick="OrbitApp.switchTv()"><svg class="i"><use href="#i-screen"/></svg><span>Switch TV</span></button></div>
+    <h2>This device</h2>
+    <div class="row" id="approw" style="display:none"><button class="btn" onclick="openInApp()">Open in the app</button><button class="btn" onclick="getApp()">Get the app</button></div>
+    <label class="sw" id="quickrow" style="display:none"><input type="checkbox" id="quick" onchange="OrbitApp.setNotificationRemote(this.checked)"><span>Remote in the notification bar<br><small class="hint" style="margin:0">Volume, play/pause, Back and Home without opening the app</small></span></label>
+    <div class="row">
+      <button class="btn" id="switchbtn" style="display:none" onclick="OrbitApp.switchTv()"><svg class="i"><use href="#i-screen"/></svg><span>Switch TV</span></button>
+      <button class="btn" id="forgetbtn" onclick="forgetTv()"><svg class="i"><use href="#i-close"/></svg><span>Forget this TV</span></button>
     </div>
   </section>
 </main>
 
 <nav>
-  <button class="on" data-tab="remote"><b><svg class="i"><use href="#i-remote"/></svg></b>Remote</button>
-  <button data-tab="touch"><b><svg class="i"><use href="#i-touch"/></svg></b>Touchpad</button>
-  <button data-tab="screen"><b><svg class="i"><use href="#i-screen"/></svg></b>Screen</button>
+  <button class="on" data-tab="remote"><b><svg class="i"><use href="#i-phone"/></svg></b>Remote</button>
+  <button data-tab="touch"><b><svg class="i"><use href="#i-globe"/></svg></b>Touch</button>
+  <button data-tab="screen"><b><svg class="i"><use href="#i-tv"/></svg></b>Screen</button>
   <button data-tab="apps"><b><svg class="i"><use href="#i-apps"/></svg></b>Apps</button>
   <button data-tab="files"><b><svg class="i"><use href="#i-folder"/></svg></b>Files</button>
-  <button data-tab="sys"><b><svg class="i"><use href="#i-sys"/></svg></b>System</button>
+  <button data-tab="sys"><b><svg class="i"><use href="#i-gear"/></svg></b>System</button>
 </nav>
 <div id="filebar">
   <div class="crumb" id="crumb"></div>
@@ -396,8 +456,17 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let pin = new URLSearchParams(location.search).get('k') || localStorage.getItem('orbit-pin') || '';
-if (location.search) history.replaceState(null, '', location.pathname);
+// Pairing gives this device its own long token; it goes along in a header, never in an address.
+// In the Orbit Remote app the app keeps it. A browser gets one with the code from the TV's QR code (#k=) or typed.
+const inApp = !!(window.OrbitApp && OrbitApp.token), oldApp = !!window.OrbitApp && !inApp;
+const savedToken = () => localStorage.getItem('orbit-token') || '';
+const oldPin = !!localStorage.getItem('orbit-pin');   // from before every device had its own token
+localStorage.removeItem('orbit-pin');
+let token = inApp ? OrbitApp.token() : savedToken(), fresh = false, asking = false;
+const linkCode = () => (location.hash.match(/^#k=(\d{6})$/) || [])[1] || '';
+const cleanUrl = () => history.replaceState(null, '', location.pathname);
+let scanned = linkCode();
+if (scanned || location.search) cleanUrl();
 let appsLoaded = false, info = {}, tab = 'remote';
 const wide = () => matchMedia('(min-width: 1000px)').matches;
 
@@ -415,28 +484,88 @@ function size(b) { return b >= 1073741824 ? (b/1073741824).toFixed(1)+' GB' : b 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 async function api(path, opts = {}) {
-  const sep = path.includes('?') ? '&' : '?';
+  const used = token;
   try {
-    const r = await fetch(path + sep + 'k=' + q(pin), opts);
+    const r = await fetch(path, { ...opts, headers: { ...opts.headers, 'X-Key': used } });
     const ct = r.headers.get('content-type') || '';
-    if (r.status === 401) { askPin(); throw new Error('Wrong PIN'); }
-    if (ct.startsWith('image/')) { setStatus(info.model || 'connected'); return r.blob(); }
+    if (r.status === 401) { refused(used); throw new Error('Not paired'); }
+    if (r.ok && ct.startsWith('image/')) { connected(); return r.blob(); }
     const j = await r.json().catch(() => ({ ok: false, error: 'Bad reply' }));
     if (!r.ok || j.ok === false) throw new Error(j.error || ('Error ' + r.status));
-    setStatus(info.model || 'connected');
+    connected();
     return j;
   } catch (e) {
     if (e instanceof TypeError) setStatus('TV not reachable', true);
     throw e;
   }
 }
+function connected() { setStatus('Connected'); if (info.model) $('tvname').textContent = info.model; }
 const post = (path, body) => api(path, { method: 'POST', body });
 
-function askPin() { $('app').style.display = 'none'; $('pinbox').style.display = 'block'; setStatus('PIN needed', true); }
+const CODE_ASK = 'Enter the pairing code shown on the TV.';
+function askPin(msg = CODE_ASK) {
+  token = ''; asking = true; $('pinmsg').textContent = msg;
+  document.body.classList.add('ask');
+  $('app').style.display = 'none'; $('pinbox').style.display = 'block'; setStatus('Not paired', true);
+}
+// The TV does not know this token (removed on the TV): forget it.
+function refused(used) {
+  if (!used || used !== token) return;   // a late answer to an older token
+  if (inApp) { token = ''; OrbitApp.refused(); return; }
+  if (savedToken() === used) localStorage.removeItem('orbit-token');
+  askPin('This device is no longer paired. Open Phone on the TV and enter the code it shows.');
+}
+function deviceName() {
+  const u = navigator.userAgent;
+  const b = /Edg/.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'Browser';
+  const d = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '';
+  return b + (d ? ' on ' + d : '');
+}
+let pairBusy = false;
+async function pair(code) {
+  if (pairBusy) return;
+  pairBusy = true;
+  const old = token;
+  try {
+    const r = await fetch('/api/pair', { method: 'POST', body: JSON.stringify({ code, name: deviceName() }),
+      headers: { 'Content-Type': 'application/json', ...(old ? { 'X-Key': old } : {}) } });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.token) { token = j.token; localStorage.setItem('orbit-token', token); fresh = true; $('pin').value = ''; }
+    else if (!old) { askPin(j.error || 'That did not work. Try again.'); return; }   // a paired device stays paired
+  } catch (e) {
+    if (!old) { askPin('The TV is not answering. Is it on, and on the same Wi-Fi?'); return; }
+  } finally { pairBusy = false; }
+  init();
+}
 function savePin() {
-  pin = $('pin').value.trim(); localStorage.setItem('orbit-pin', pin);
-  if (window.OrbitApp && OrbitApp.savePin) OrbitApp.savePin(pin);
-  $('pinbox').style.display = 'none'; $('app').style.display = ''; init();
+  const v = $('pin').value.replace(/\D/g, '');
+  if (v.length !== 6) { $('pinmsg').textContent = 'The code has 6 digits.'; $('pin').focus(); return; }
+  pair(v);
+}
+async function forgetTv() {
+  if (!confirm('Forget this TV? This device will need a new pairing code.')) return;
+  await post('/api/unpair').catch(() => {});   // also takes it off the TV's list
+  localStorage.removeItem('orbit-token'); $('pin').value = '';
+  if (inApp) OrbitApp.forgetTv(); else askPin();
+}
+// Pictures need the token too, so they are fetched like everything else, when they come into view.
+const icons = new Map();
+const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); loadPic(e.target); } }), { rootMargin: '300px' });
+function pic(img, path) { img.dataset.path = path; seen.observe(img); }
+async function loadPic(img) {
+  const path = img.dataset.path, keep = path.startsWith('/api/icon');
+  try {
+    if (keep && icons.has(path)) { img.src = icons.get(path); return; }
+    const url = URL.createObjectURL(await api(path));
+    if (keep) icons.set(path, url); else img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+    img.src = url;
+  } catch (e) { img.dispatchEvent(new Event('error')); }
+}
+async function saveFile(f) {
+  try {
+    const j = await post('/api/ticket?path=' + q(f.path));   // a link that works for a few minutes
+    const a = document.createElement('a'); a.href = '/api/file?t=' + j.ticket; a.download = f.name; document.body.append(a); a.click(); a.remove();
+  } catch (e) { toast(e.message); }
 }
 
 // ---------------------------------------------------------------- remote keys
@@ -464,6 +593,17 @@ document.querySelectorAll('[data-k]').forEach(b => {
   b.addEventListener('pointerup', () => { const was = live; stop(); if (was && !fired) key(k); });
   ['pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, stop));
 });
+
+function toggleTyping() {
+  buzz();
+  const on = $('t-remote').classList.toggle('typing');
+  $('typekey').classList.toggle('on', on); $('typekey').setAttribute('aria-expanded', on);
+  if (on) $('text').focus(); else $('text').blur();
+}
+async function launch(pkg, label) {
+  buzz();
+  try { await post('/api/launch?pkg=' + q(pkg)); toast('Opening ' + label); } catch (e) { toast(e.message); }
+}
 
 async function sendText(mode, enter) {
   const v = $('text').value; if (!v) return;
@@ -560,7 +700,7 @@ async function browserText(enter) {
     if (scrollY) { const d = scrollY; scrollY = 0; busy = true; await br('scroll', '&dy=' + Math.round(d)).catch(()=>{}); busy = false; }
     if (accX || accY) {
       const dx = Math.round(accX * SPEED), dy = Math.round(accY * SPEED); accX = accY = 0;
-      busy = true; await fetch('/api/browser?cmd=move&dx=' + dx + '&dy=' + dy + '&k=' + q(pin), { method: 'POST' }).catch(()=>{}); busy = false;
+      busy = true; await fetch('/api/browser?cmd=move&dx=' + dx + '&dy=' + dy, { method: 'POST', headers: { 'X-Key': token } }).catch(()=>{}); busy = false;
     }
   }
   setInterval(flush, 40);
@@ -589,7 +729,7 @@ let live = true, screenTimer = null, screenBusy = false, frames = [];
 function screenVisible() { return wide() || tab === 'screen' || document.body.classList.contains('land'); }
 async function screenLoop() {
   clearTimeout(screenTimer);
-  if (!live || !screenVisible() || document.hidden || !pin || shareState !== 'off') return;
+  if (!live || !screenVisible() || document.hidden || !token || shareState !== 'off') return;
   if (screenBusy) return;
   screenBusy = true;
   const sp = SPEEDS[speed];
@@ -658,7 +798,7 @@ function setLand(on) {
   frames = []; screenLoop();
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !(window.OrbitApp && OrbitApp.setLandscape)) document.body.classList.remove('land'); });
-document.addEventListener('visibilitychange', screenLoop);
+document.addEventListener('visibilitychange', () => { screenLoop(); pollPlayer(); });
 (function screenTouch() {
   const box = $('screenbox'); let s = null;
   // The picture may have black bars (object-fit: contain): map the finger to the picture itself.
@@ -685,12 +825,9 @@ document.addEventListener('visibilitychange', screenLoop);
 function appTile(a) {
   const b = el('button', 'app');
   const img = new Image(); img.loading = 'lazy'; img.alt = '';
-  img.src = '/api/icon?pkg=' + q(a.pkg) + '&k=' + q(pin);
+  pic(img, '/api/icon?pkg=' + q(a.pkg));
   b.append(img, el('span', null, a.label));
-  b.onclick = async () => {
-    buzz();
-    try { await post('/api/launch?pkg=' + q(a.pkg)); toast('Opening ' + a.label); } catch (e) { toast(e.message); }
-  };
+  b.onclick = () => launch(a.pkg, a.label);
   return b;
 }
 function inputTile(s) {
@@ -751,7 +888,7 @@ async function loadFiles(path) {
       let ic;
       if (f.kind === 'image' || f.kind === 'video') {
         ic = new Image(); ic.className = 'ic'; ic.loading = 'lazy';
-        ic.src = '/api/thumb?path=' + q(f.path) + '&k=' + q(pin);
+        pic(ic, '/api/thumb?path=' + q(f.path));
         ic.onerror = () => ic.replaceWith(icBox(ICON[f.kind], f.kind));
       } else ic = icBox(ICON[f.kind] || ICON.file, f.kind);
       const tx = el('div', 'tx'); tx.append(el('b', null, f.name),
@@ -779,7 +916,7 @@ function fileSheet(f) {
     try { await post('/api/openfile?path=' + q(f.path)); toast('Opening on TV'); } catch (e) { toast(e.message); }
   });
   if (isMedia(f) && folderMedia.length > 1) add('Play this folder from here', '', () => playList(folderMedia.map(x => x.path), folderMedia.findIndex(x => x.path === f.path)));
-  add('Download to this device', '', () => { const a = document.createElement('a'); a.href = '/api/file?path=' + q(f.path) + '&k=' + q(pin); a.download = f.name; document.body.append(a); a.click(); a.remove(); });
+  add('Download to this device', '', () => saveFile(f));
   if (f.writable) add('Delete', 'danger', async () => {
     if (!confirm('Delete ' + f.name + '?')) return;
     try { await post('/api/delete?path=' + q(f.path)); toast('Deleted'); loadFiles(cwd); } catch (e) { toast(e.message); }
@@ -815,13 +952,22 @@ async function playList(paths, index, loop = 'off', shuffle = false) {
 let playerTimer = null, playerState = {};
 async function pollPlayer() {
   clearTimeout(playerTimer);
-  if (tab !== 'files' || document.hidden || !pin) return;
+  if (!['files', 'remote'].includes(tab)) { $('playcard').style.display = 'none'; return; }
+  if (document.hidden || !token) return;
   try { showPlayer(await api('/api/player')); } catch (e) { showPlayer({}); }
-  playerTimer = setTimeout(pollPlayer, 2000);
+  // Ask less often while nothing plays: the TV has little to spare.
+  clearTimeout(playerTimer); playerTimer = setTimeout(pollPlayer, playerState.active ? 2000 : 6000);
 }
+// On the Remote tab the card is one line until you open it, to leave room for the buttons.
+let ctlOpen = false;
+function moreCtl() { ctlOpen = !ctlOpen; showPlayer(playerState); }
 function showPlayer(p) {
   playerState = p;
-  $('playcard').style.display = p.active ? '' : 'none';
+  if (!['files', 'remote'].includes(tab)) return;
+  const all = tab === 'files' || ctlOpen;
+  $('pctl').style.display = all ? '' : 'none';
+  $('psub').style.display = all ? 'block' : 'none'; $('pmore').setAttribute('aria-expanded', all);
+  $('playcard').style.display = p.active ? '' : 'none'; document.body.classList.toggle('playing', !!p.active);
   if (!p.active) return;
   $('ptitle').textContent = p.title;
   const t = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -836,7 +982,8 @@ async function pcmd(cmd, value) {
   try { showPlayer(await post('/api/player?cmd=' + cmd + (value ? '&value=' + q(value) : ''))); if (cmd === 'stop') showPlayer({}); }
   catch (e) { toast(e.message); showPlayer({}); }
 }
-function cycleLoop() { pcmd('loop', LOOPS[(LOOPS.indexOf(playerState.loop || 'off') + 1) % 3]); }function closeSheet() { $('sheet').style.display = 'none'; }
+function cycleLoop() { pcmd('loop', LOOPS[(LOOPS.indexOf(playerState.loop || 'off') + 1) % 3]); }
+function closeSheet() { $('sheet').style.display = 'none'; }
 
 function sendFiles(list, toDir) {
   const dir = toDir !== undefined ? toDir : (cwd && cwdWritable ? cwd : '');
@@ -845,13 +992,14 @@ function sendFiles(list, toDir) {
     box.append(el('p', 'hint', f.name), Object.assign(document.createElement('progress'), { max: 100, value: 0 }));
     $('uploads').prepend(box);
     const x = new XMLHttpRequest();
-    const open = openAfter ? 1 : 0;
-    x.open('POST', '/api/upload?name=' + q(f.name) + '&open=' + open + (dir ? '&dir=' + q(dir) : '') + '&k=' + q(pin));
+    const open = openAfter ? 1 : 0, used = token;
+    x.open('POST', '/api/upload?name=' + q(f.name) + '&open=' + open + (dir ? '&dir=' + q(dir) : ''));
+    x.setRequestHeader('X-Key', used);
     x.upload.onprogress = e => { if (e.lengthComputable) box.querySelector('progress').value = e.loaded / e.total * 100; };
     x.onload = () => {
       let j = {}; try { j = JSON.parse(x.responseText); } catch (_) {}
       box.querySelector('p').textContent = f.name + (x.status === 200 ? '  - sent' : '  - failed: ' + (j.error || x.status));
-      if (x.status === 401) askPin();
+      if (x.status === 401) refused(used);
       if (x.status === 200) { setTimeout(() => box.remove(), 4000); if (filesLoaded) loadFiles(cwd); }
     };
     x.onerror = () => { box.querySelector('p').textContent = f.name + '  - failed (connection)'; };
@@ -875,7 +1023,7 @@ async function loadSys() {
     if (j.apps) {
       for (const a of j.apps) {
         const row = el('div', 'item');
-        const img = new Image(); img.className = 'ic'; img.src = '/api/icon?pkg=' + q(a.pkg) + '&k=' + q(pin);
+        const img = new Image(); img.className = 'ic'; pic(img, '/api/icon?pkg=' + q(a.pkg));
         img.onerror = () => img.replaceWith(icBox('sys'));
         const tx = el('div', 'tx'); tx.append(el('b', null, a.label), el('small', null, a.mb + ' MB' + (a.foreground ? ' \u00B7 on screen' : '') + (a.system ? ' \u00B7 system' : '')));
         row.append(img, tx);
@@ -922,7 +1070,7 @@ async function loadStorage() {
     if (j.apps) for (const a of j.apps) {
       const row = el('div', 'item'); const tx = el('div', 'tx');
       tx.append(el('b', null, a.label), el('small', null, mb(a.mb) + (a.cacheMb ? ' \u00B7 cache ' + mb(a.cacheMb) : '')));
-      const im = new Image(); im.className = 'ic'; im.loading = 'lazy'; im.src = '/api/icon?pkg=' + q(a.pkg || '') + '&k=' + q(pin);
+      const im = new Image(); im.className = 'ic'; im.loading = 'lazy'; if (a.pkg) pic(im, '/api/icon?pkg=' + q(a.pkg));
       im.onerror = () => im.replaceWith(icBox('apk', 'apk'));
       row.append(a.pkg ? im : icBox('apk', 'apk'), tx); b.append(row);
     } else b.append(el('div', 'item hint', j.appsNote || 'Not available'));
@@ -931,11 +1079,11 @@ async function loadStorage() {
 async function loadAgent(connect) {
   try {
     const j = await api('/api/agent', connect ? { method: 'POST' } : {});
-    $('agentstate').textContent = j.state === 'connected' ? 'Agent: connected' : 'Agent: ' + j.state;
+    $('agentstate').textContent = 'Full control: ' + (j.state === 'connected' ? 'on' : j.state);
     const h = $('agenthint'); h.replaceChildren();
     if (j.state !== 'connected') {
       h.append(el('span', null, j.message + ' '));
-      const b = el('button', 'btn small', 'Connect agent'); b.onclick = () => { toast('Look at the TV: allow USB debugging'); loadAgent(true); }; h.append(b);
+      const b = el('button', 'btn small', 'Connect'); b.onclick = () => { toast('Look at the TV. Allow USB debugging only if you see this just after tapping Connect'); loadAgent(true); }; h.append(b);
     }
   } catch (e) {}
 }
@@ -963,33 +1111,66 @@ document.addEventListener('keydown', e => {
 
 // ---------------------------------------------------------------- start
 async function init() {
-  if (!pin) { askPin(); return; }
+  if (oldApp) { document.body.classList.add('ask', 'oldapp'); $('app').style.display = 'none'; setStatus('Update needed', true); return; }
+  if (!token) {
+    if (inApp) OrbitApp.refused();
+    else askPin(oldPin ? 'Orbit on the TV was updated. Pair this device once more: open Phone on the TV and enter the code it shows.' : undefined);
+    return;
+  }
+  const used = token;
   try {
     info = await api('/api/info');
-    setStatus(info.model + (info.agent === 'connected' ? ' \u00B7 agent on' : ''));
+    if (used !== token) return;
+    connected(); asking = false;
+    $('pinbox').style.display = 'none'; $('app').style.display = ''; document.body.classList.remove('ask');
     $('acc-hint').style.display = info.accessibility ? 'none' : 'block';
-    screenLoop();
-  } catch (e) { if (e.message !== 'Wrong PIN') toast(e.message); }
+    navH(); offerApp(fresh); fresh = false; screenLoop(); pollPlayer();
+  } catch (e) {
+    if (e.message === 'Not paired') return;
+    if ($('pinbox').style.display === 'block') $('pinmsg').textContent = e instanceof TypeError ? 'The TV is not answering. Is it on, and on the same Wi-Fi?' : e.message;
+    else toast(e.message);
+  }
 }
+// ---- the phone app: offered right after pairing by code, and always in the System tab
+const canOpenApp = () => !window.OrbitApp && /Android/i.test(navigator.userAgent);
+function offerApp(fresh) {
+  if (!canOpenApp()) return;
+  $('approw').style.display = '';
+  if (fresh) $('getapp').style.display = 'flex';
+}
+function getApp() { location.href = '/api/app'; }   // the app that came with Orbit on the TV
+async function openInApp() {
+  // Pairs the app without typing. If it is not installed, Chrome comes back here with #noapp.
+  let j; try { j = await post('/api/handoff'); } catch (e) { toast(e.message); return; }   // works once, for 2 minutes
+  location.href = 'intent://pair?h=' + q(location.hostname) + '&p=' + (location.port || 80) + '&k=' + j.ticket +
+    '#Intent;scheme=orbitremote;package=dev.orbit.remote;S.browser_fallback_url=' + q(location.origin + '/#noapp') + ';end';
+}
+function noApp() {
+  if (location.hash !== '#noapp') return;
+  history.replaceState(null, '', location.pathname);
+  toast('The app is not on this phone, or needs an update. Get it from the System tab.');
+}
+addEventListener('hashchange', () => { const c = linkCode(); if (c && !window.OrbitApp) { cleanUrl(); pair(c); } else noApp(); });
 // Inside the Orbit Remote app / in a phone browser
 if (window.OrbitApp) {
-  $('quickrow').style.display = ''; $('status').onclick = () => OrbitApp.switchTv(); $('status').title = 'Switch TV'; $('quick').checked = OrbitApp.notificationRemote();
-} else if (/Android/i.test(navigator.userAgent)) {
-  $('getapp').style.display = '';
-  $('getapplink').onclick = e => { e.preventDefault(); location.href = '/api/file?path=' + q('/storage/emulated/0/Download/Orbit/OrbitRemote.apk') + '&k=' + q(pin); };
+  $('quickrow').style.display = $('switchbtn').style.display = '';
+  if (!OrbitApp.forgetTv) $('forgetbtn').style.display = 'none';   // app from before "Forget this TV"
+  $('status').onclick = () => OrbitApp.switchTv(); $('status').title = 'Switch TV'; $('quick').checked = OrbitApp.notificationRemote();
 }
 // Phone Back button (Orbit Remote app): close the sheet, leave landscape, then go back a folder.
 window.orbitBack = () => {
   if ($('sheet').style.display === 'flex') { closeSheet(); return true; }
   if (document.body.classList.contains('land')) { setLand(false); return true; }
   if (tab === 'files' && cwd) { filesUp(); return true; }
+  if (tab === 'remote' && $('t-remote').classList.contains('typing')) { toggleTyping(); return true; }
   return false;
 };
 const navH = () => document.documentElement.style.setProperty('--navh', document.querySelector('nav').offsetHeight + 'px');
 addEventListener('resize', navH); navH();
-init();
+noApp();
+if (scanned && !window.OrbitApp) pair(scanned); else init();
 setInterval(() => {
-  if (pin && $('pinbox').style.display !== 'block') api('/api/info').then(j => { info = j; $('acc-hint').style.display = j.accessibility ? 'none' : 'block'; }).catch(() => {});
+  if (token && !asking) api('/api/info').then(j => { info = j; $('acc-hint').style.display = j.accessibility ? 'none' : 'block'; }).catch(() => {});
 }, 15000);
 </script>
 </body>

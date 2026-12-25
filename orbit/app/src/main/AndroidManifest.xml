@@ -56,6 +56,13 @@
             android:exported="false"
             android:label="@string/settings"
             android:screenOrientation="landscape" />
+        <activity
+            android:name=".PairActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:label="@string/connect_phone"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape" />
 
         <!-- Orbit Browser: own process, so closing it gives all its memory back. -->
         <activity
