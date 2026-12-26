@@ -76,7 +76,7 @@ object Sources {
         return null
     }
 
-    private const val LIVE_TV = "com.android.tv"
+    const val LIVE_TV = "com.android.tv"
     private val USB_APPS = listOf(
         "com.xiaomi.mitv.mediaexplorer",   // Mi media explorer (built in)
         "com.mitv.videoplayer",

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 960 x 540dp screen, 48dp edges. Favourites 182-300dp, "All apps" 344, first row 384-480, the next row peeks in. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clipChildren="false"
     android:clipToPadding="false"
     android:orientation="vertical"
-    android:paddingStart="36dp"
-    android:paddingTop="20dp"
-    android:paddingEnd="36dp"
-    android:paddingBottom="8dp">
+    android:paddingStart="48dp"
+    android:paddingTop="32dp"
+    android:paddingEnd="48dp">
 
     <!-- Holds the hidden 1x1 px TvView used by InputScanner -->
     <FrameLayout
@@ -16,11 +16,10 @@
         android:layout_width="1px"
         android:layout_height="1px" />
 
-    <!-- Top bar: clock, date, phone + settings -->
+    <!-- Top bar: clock, date, inputs + phone + settings -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <LinearLayout
@@ -32,89 +31,97 @@
             <TextView
                 android:id="@+id/clock"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="62dp"
                 android:fontFamily="sans-serif-light"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
                 android:textColor="@color/text"
-                android:textSize="40sp" />
+                android:textSize="62sp" />
 
             <TextView
                 android:id="@+id/date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:textColor="@color/text_dim"
-                android:textSize="14sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/inputs"
             style="@style/Orbit.Chip"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Inputs" />
+            android:layout_height="48dp"
+            android:drawableStart="@drawable/ic_line_plug"
+            android:text="@string/inputs" />
 
         <TextView
             android:id="@+id/connect"
             style="@style/Orbit.Chip"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/connect_phone" />
+            android:layout_height="48dp"
+            android:contentDescription="@string/connect_phone"
+            android:drawableStart="@drawable/ic_line_phone"
+            android:text="@string/phone" />
 
         <TextView
             android:id="@+id/settings"
             style="@style/Orbit.Chip"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Settings" />
+            android:layout_height="48dp"
+            android:drawableStart="@drawable/ic_line_settings"
+            android:text="@string/settings_short" />
     </LinearLayout>
 
-    <!-- Live sources (HDMI/AV with something plugged in, USB drives). Hidden when none. -->
-    <TextView
-        android:id="@+id/sourcesLabel"
-        style="@style/Orbit.Section"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Sources"
-        android:visibility="gone" />
-
-    <LinearLayout
-        android:id="@+id/sources"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:orientation="horizontal"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:visibility="gone" />
-
-    <TextView
-        style="@style/Orbit.Section"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/favourites" />
-
+    <!-- Favourites, then anything connected (HDMI/AV with a signal, USB drives).
+         Reaches the screen edges so a 6th tile peeks in; the padding keeps tiles in the safe area. -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/favourites"
         android:layout_width="match_parent"
-        android:layout_height="112dp"
+        android:layout_height="118dp"
+        android:layout_marginStart="-48dp"
+        android:layout_marginTop="60dp"
+        android:layout_marginEnd="-48dp"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp" />
+        android:contentDescription="@string/favourites"
+        android:paddingStart="38dp"
+        android:paddingEnd="38dp" />
 
-    <TextView
-        style="@style/Orbit.Section"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/all_apps" />
+        android:layout_marginTop="44dp"
+        android:orientation="horizontal">
 
+        <TextView
+            style="@style/Orbit.Section"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/all_apps" />
+
+        <TextView
+            android:id="@+id/pressDown"
+            style="@style/Orbit.Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/press_down"
+            android:textColor="@color/text_dim" />
+    </LinearLayout>
+
+    <!-- 6 columns of 147dp: 129dp tiles, 18dp apart. The padding leaves room for the highlight. -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/grid"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginStart="-14dp"
+        android:layout_marginEnd="-14dp"
         android:layout_weight="1"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingTop="6dp"
+        android:paddingStart="5dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="5dp"
         android:paddingBottom="24dp" />
 </LinearLayout>

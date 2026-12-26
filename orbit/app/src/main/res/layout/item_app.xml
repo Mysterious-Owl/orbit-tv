@@ -2,18 +2,20 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="96dp"
-    android:layout_margin="5dp"
-    android:background="@drawable/tile_bg"
+    android:layout_margin="9dp"
+    android:background="@drawable/app_tile_bg"
     android:clickable="true"
     android:focusable="true"
+    android:foreground="@drawable/focus_ring"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp">
 
     <ImageView
         android:id="@+id/icon"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
         android:importantForAccessibility="no"
         android:scaleType="fitCenter" />
 
@@ -21,10 +23,10 @@
         android:id="@+id/label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
         android:textColor="@color/text"
-        android:textSize="12sp" />
+        android:textSize="16sp" />
 </LinearLayout>

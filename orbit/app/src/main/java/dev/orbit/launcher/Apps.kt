@@ -9,7 +9,6 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.security.SecureRandom
 
 /** One launchable app. Apps are identified by package name everywhere in Orbit. */
 data class AppEntry(
@@ -70,6 +69,19 @@ object Apps {
     const val YT_APP = "com.google.android.youtube.tv"
 
     fun isOwn(id: String) = id == BrowserLink.APP_ID || id == FILES_ID || id == YT_ID
+
+    /** Name of one installed app, or null when it is not on the TV. */
+    fun label(ctx: Context, pkg: String): String? = when (pkg) {
+        BrowserLink.APP_ID -> ctx.getString(R.string.browser_name)
+        FILES_ID -> ctx.getString(R.string.files_name)
+        YT_ID -> "YouTube"
+        YT_APP -> "YouTube app"
+        else -> try {
+            ctx.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() }
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+            null
+        }
+    }
 
     fun iconFor(id: String) = when (id) {
         FILES_ID -> R.drawable.ic_files
@@ -156,15 +168,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("remoteEnabled", true)
         set(v) = sp.edit().putBoolean("remoteEnabled", v).apply()
 
-    /** 6-digit PIN the phone must present. Created on first use. */
-    val pin: String
-        get() = sp.getString("pin", null) ?: newPin()
-
-    fun newPin(): String {
-        val p = "%06d".format(SecureRandom().nextInt(1_000_000))
-        sp.edit().putString("pin", p).apply()
-        return p
-    }
+    /** The paired phones, as [PhoneAuth] writes them (names and hashes, no tokens). */
+    var phones: String?
+        get() = sp.getString("phones", null)
+        set(v) = sp.edit().putString("phones", v).remove("pin").remove("pairKey").apply()   // pin, pairKey: before each phone had its own token
 
     companion object {
         val DEFAULT_FAVOURITES = listOf(
@@ -177,6 +184,17 @@ class Prefs(ctx: Context) {
         private val OLD_BROWSERS = setOf("org.mozilla.firefox", "org.mozilla.fennec_fdroid")
         private val GALLERIES = setOf("com.mitv.gallery", "com.android.gallery3d")
         const val PORT = 8080
+    }
+}
+
+/** The one [PhoneAuth] of this TV, shared by the pairing screen, Settings, the web server and screen sharing. */
+object Phones {
+    @Volatile private var auth: PhoneAuth? = null
+
+    fun auth(ctx: Context): PhoneAuth = auth ?: synchronized(this) {
+        auth ?: Prefs(ctx.applicationContext).let { p ->
+            PhoneAuth({ p.phones }, { p.phones = it }, android.os.SystemClock::elapsedRealtime)
+        }.also { auth = it }
     }
 }
 
@@ -193,8 +211,9 @@ object Net {
         null
     }
 
-    fun remoteUrl(ctx: Context): String? {
+    /** The remote page. With a [code], as in the QR code: after the #, so the browser doesn't send it along with the page request. */
+    fun remoteUrl(code: String?): String? {
         val ip = localIp() ?: return null
-        return "http://$ip:${Prefs.PORT}/?k=${Prefs(ctx).pin}"
+        return "http://$ip:${Prefs.PORT}/" + if (code != null) "#k=$code" else ""
     }
 }

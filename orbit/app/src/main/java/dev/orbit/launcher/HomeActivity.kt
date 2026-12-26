@@ -8,23 +8,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateFormat
-import android.view.Gravity
-import android.widget.ImageView
-import android.widget.LinearLayout
+import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import java.util.Date
 
 class HomeActivity : Activity() {
@@ -32,9 +26,10 @@ class HomeActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var clock: TextView
     private lateinit var date: TextView
-    private lateinit var favAdapter: AppAdapter
+    private lateinit var favAdapter: BigTileAdapter
     private lateinit var gridAdapter: AppAdapter
     private var allApps: List<AppEntry> = emptyList()
+    private var liveSources: List<Source> = emptyList()
 
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = updateClock()
@@ -67,7 +62,7 @@ class HomeActivity : Activity() {
 
         clock = findViewById(R.id.clock)
         date = findViewById(R.id.date)
-        findViewById<TextView>(R.id.connect).setOnClickListener { showConnectDialog() }
+        findViewById<TextView>(R.id.connect).setOnClickListener { showConnectScreen() }
         scanner = InputScanner(this, findViewById(R.id.scanHost))
         findViewById<TextView>(R.id.inputs).setOnClickListener {
             if (scanner.running) {
@@ -81,19 +76,30 @@ class HomeActivity : Activity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        val dp = resources.displayMetrics.density
-        favAdapter = AppAdapter((104 * dp).toInt(), ::open) { app, _ -> showOptions(app, isFavourite = true) }
-        gridAdapter = AppAdapter(null, ::open) { app, _ -> showOptions(app, isFavourite = false) }
+        favAdapter = BigTileAdapter(::open, { showOptions(it, isFavourite = true) }, ::openSource)
+        gridAdapter = AppAdapter(::open) { showOptions(it, isFavourite = false) }
 
         findViewById<RecyclerView>(R.id.favourites).apply {
-            layoutManager = LinearLayoutManager(this@HomeActivity, RecyclerView.HORIZONTAL, false)
+            layoutManager = object : LinearLayoutManager(this@HomeActivity, HORIZONTAL, false) {
+                // Also draw the tile that peeks in at the screen edge, so it's clear the row goes on.
+                override fun calculateExtraLayoutSpace(state: RecyclerView.State, extra: IntArray) {
+                    extra[0] = paddingStart
+                    extra[1] = paddingEnd
+                }
+            }
             adapter = favAdapter
             itemAnimator = null
         }
         findViewById<RecyclerView>(R.id.grid).apply {
-            layoutManager = GridLayoutManager(this@HomeActivity, 8)
+            layoutManager = GridLayoutManager(this@HomeActivity, 6)
             adapter = gridAdapter
             itemAnimator = null
+            // Rows scrolled away must not draw over the title and favourites above.
+            addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.clipBounds = Rect(0, 0, r - l, b - t) }
+            // "Press down" is only useful until you are there.
+            viewTreeObserver.addOnGlobalFocusChangeListener { _, _ ->
+                this@HomeActivity.findViewById<TextView>(R.id.pressDown).visibility = if (hasFocus()) View.INVISIBLE else View.VISIBLE
+            }
         }
 
         registerReceiver(timeReceiver, IntentFilter().apply {
@@ -170,11 +176,14 @@ class HomeActivity : Activity() {
 
     private fun applyLists() {
         val byPkg = allApps.associateBy { it.pkg }
-        favAdapter.items = prefs.favourites.mapNotNull { byPkg[it] }
-        gridAdapter.items = allApps.filter { it.pkg !in prefs.hidden }
+        val favs = prefs.favourites.mapNotNull { byPkg[it] }
+        // Connected inputs go last, so nothing moves under the highlight when one appears.
+        favAdapter.items = favs.map { BigTile(it, null) } + liveSources.map { BigTile(null, it) }
+        val shown = favs.map { it.pkg }.toSet()
+        gridAdapter.items = allApps.filter { it.pkg !in prefs.hidden && it.pkg !in shown }
     }
 
-    /** Rebuild the Sources row; with [announce], toast newly plugged-in sources. */
+    /** Update the connected inputs in the big row; with [announce], toast newly plugged-in sources. */
     private fun refreshSources(announce: Boolean = false) {
         val live = Sources.live(this)
         val ids = live.map { it.id }.toSet()
@@ -187,31 +196,8 @@ class HomeActivity : Activity() {
         }
         if (before == ids) return   // nothing changed: keep focus where it is
 
-        val row = findViewById<LinearLayout>(R.id.sources)
-        val label = findViewById<TextView>(R.id.sourcesLabel)
-        row.removeAllViews()
-        val dp = resources.displayMetrics.density
-        for (s in live) {
-            row.addView(TextView(this).apply {
-                text = "\u25CF  ${s.label}"
-                textSize = 15f
-                setTextColor(getColor(R.color.text))
-                setBackgroundResource(R.drawable.tile_bg)
-                setPadding((18 * dp).toInt(), (10 * dp).toInt(), (18 * dp).toInt(), (10 * dp).toInt())
-                isFocusable = true
-                isClickable = true
-                setOnClickListener { openSource(s) }
-                setOnFocusChangeListener { v, f ->
-                    val sc = if (f) 1.06f else 1f
-                    v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
-                }
-            }, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = (10 * dp).toInt(); marginStart = (5 * dp).toInt() })
-        }
-        val vis = if (live.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
-        row.visibility = vis
-        label.visibility = vis
+        liveSources = live
+        applyLists()
     }
 
     private fun openSource(s: Source) {
@@ -265,7 +251,7 @@ class HomeActivity : Activity() {
                 favs.add(app.pkg); prefs.favourites = favs; applyLists()
             }
         }
-        if (!isFavourite) actions += "Hide from All apps" to {
+        if (!isFavourite) actions += "Hide this app" to {
             prefs.hidden = prefs.hidden + app.pkg; applyLists()
         }
         if (!Apps.isOwn(app.pkg)) actions += "App info" to {
@@ -281,43 +267,11 @@ class HomeActivity : Activity() {
             .show()
     }
 
-    private fun showConnectDialog() {
+    private fun showConnectScreen() {
         if (!prefs.remoteEnabled) {
             Toast.makeText(this, "Phone remote is off. Turn it on in Settings.", Toast.LENGTH_LONG).show()
             return
         }
-        val url = Net.remoteUrl(this)
-        if (url == null) {
-            Toast.makeText(this, "The TV is not connected to a network", Toast.LENGTH_LONG).show()
-            return
-        }
-        val dp = resources.displayMetrics.density
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
-        }
-        box.addView(ImageView(this).apply {
-            setImageBitmap(qr(url, (220 * dp).toInt()))
-        })
-        box.addView(TextView(this).apply {
-            text = "Scan with your phone camera\n(phone must be on the same Wi-Fi)\n\n" +
-                url.substringBefore("?") + "\nPIN: ${prefs.pin}"
-            gravity = Gravity.CENTER
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setPadding(0, (12 * dp).toInt(), 0, 0)
-        })
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Connect your phone")
-            .setView(box)
-            .setPositiveButton("Done", null)
-            .show()
-    }
-
-    private fun qr(text: String, size: Int): Bitmap {
-        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
-        val px = IntArray(size * size) { i -> if (m[i % size, i / size]) Color.BLACK else Color.WHITE }
-        return Bitmap.createBitmap(px, size, size, Bitmap.Config.RGB_565)
+        startActivity(Intent(this, PairActivity::class.java))
     }
 }
