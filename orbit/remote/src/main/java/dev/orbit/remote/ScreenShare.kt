@@ -103,13 +103,14 @@ class ScreenShareService : Service() {
 
     private fun connectAndStart() {
         val tv = TvStore.current(this) ?: return finish("No TV connected")
-        val pin = TvStore.pin(this) ?: return finish("No TV connected")
+        val access = TvApi.access(this, tv)   // the TV proves who it is first
+        val token = access.token ?: return finish(access.error)
         try {
             val s = Socket()
             s.connect(InetSocketAddress(tv.host, PORT), 5000)
             s.tcpNoDelay = true
             s.sendBufferSize = 512 * 1024
-            s.getOutputStream().write("ORBITCAST 1 $pin ${Build.MODEL.replace('\n', ' ')}\n".toByteArray())
+            s.getOutputStream().write("ORBITCAST 2 $token ${Build.MODEL.replace('\n', ' ')}\n".toByteArray())
             val reply = StringBuilder()
             val input = s.getInputStream()
             s.soTimeout = 5000

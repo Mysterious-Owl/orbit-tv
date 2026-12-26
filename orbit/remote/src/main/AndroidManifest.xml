@@ -20,7 +20,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OrbitRemote">
 
-        <!-- Finds the TV and asks for the PIN; opens the remote straight away when the TV is known. -->
+        <!-- Finds the TV and asks for the pairing code; opens the remote straight away when the TV is known. -->
         <activity
             android:name=".ConnectActivity"
             android:exported="true">
@@ -30,6 +30,13 @@
             </intent-filter>
         </activity>
 
+            <!-- "Open in the app" on the remote page (the TV's QR code opens it in the browser). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="orbitremote" android:host="pair" />
+            </intent-filter>
         <activity
             android:name=".RemoteActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"

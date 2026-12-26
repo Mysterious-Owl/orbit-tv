@@ -7,6 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Patterns
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -19,6 +22,7 @@ import java.io.File
  *  - Other text is searched.
  *  - Photos, videos and other files are sent to the TV (Download/Orbit); a single
  *    photo or video opens on the TV right away.
+ * Any app can open this screen, so nothing is sent before the user taps Send.
  */
 class ShareActivity : Activity() {
 
@@ -33,19 +37,57 @@ class ShareActivity : Activity() {
             finish(); return
         }
         val pad = (20 * resources.displayMetrics.density).toInt()
-        label = TextView(this).apply { textSize = 16f; text = "Sending to ${TvStore.current(this@ShareActivity)!!.name}..." }
-        bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        val uris = streams(intent).filter { it.scheme == "content" }   // never a path into this app's own files
+        val link = if (uris.isEmpty()) link(intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: "") else ""
+        if (uris.isEmpty() && link.isEmpty()) {
+            Toast.makeText(this, "Nothing to send", Toast.LENGTH_SHORT).show()
+            finish(); return
+        }
+        label = TextView(this).apply { textSize = 16f; text = "${TvStore.current(this@ShareActivity)!!.name}\n\n${what(uris, link)}" }
+        bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; visibility = View.GONE }
+        val buttons = LinearLayout(this).apply {
+            gravity = Gravity.END
+            setPadding(0, pad / 2, 0, 0)
+            addView(button("Cancel") { finish() })
+            addView(button("Send") {
+                visibility = View.GONE
+                bar.visibility = View.VISIBLE
+                if (uris.isEmpty()) sendLink(link) else sendFiles(uris)
+            })
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
+            addView(TextView(context).apply { textSize = 20f; text = "Send to TV?" })
             addView(label)
             addView(bar)
+            addView(buttons)
         })
         setFinishOnTouchOutside(false)
+    }
 
-        val uris = streams(intent)
-        if (uris.isEmpty()) sendText(intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: "")
-        else sendFiles(uris)
+    private fun button(name: String, onClick: () -> Unit) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+        text = name
+        isAllCaps = false
+        textSize = 16f
+        setTextColor(getColor(R.color.accent))
+        filterTouchesWhenObscured = true   // not through a window another app put over this one
+        minHeight = (48 * resources.displayMetrics.density).toInt()
+        setOnClickListener { onClick() }
+    }
+
+    /** What is about to be sent, in words. */
+    private fun what(uris: List<Uri>, link: String): String = when {
+        uris.size == 1 -> info(uris[0]).first + if (opens(uris)) "\n\nIt opens on the TV." else "\n\nSaved on the TV in Received files."
+        uris.isNotEmpty() -> "${uris.size} files\n" + uris.take(3).joinToString("\n") { info(it).first } + (if (uris.size > 3) "\n..." else "") +
+            "\n\nSaved on the TV in Received files."
+        Patterns.WEB_URL.matcher(link).matches() -> "${link.take(300)}\n\nThis link opens on the TV."
+        else -> "\u201C${link.take(300)}\u201D\n\nThe TV searches for this."
+    }
+
+    private fun opens(uris: List<Uri>): Boolean {
+        val mime = contentResolver.getType(uris.singleOrNull() ?: return false) ?: ""
+        return mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/")
     }
 
     @Suppress("DEPRECATION")
@@ -59,11 +101,13 @@ class ShareActivity : Activity() {
         )
     }
 
-    private fun sendText(text: String) {
-        // Shared text often has a title before the link ("Watch this! https://youtu.be/..."): use the link.
+    /** Shared text often has a title before the link ("Watch this! https://youtu.be/..."): use the link. */
+    private fun link(text: String): String {
         val m = Patterns.WEB_URL.matcher(text)
-        val link = if (m.find()) m.group() else text.trim()
-        if (link.isEmpty()) { finish(); return }
+        return if (m.find()) m.group() else text.trim()
+    }
+
+    private fun sendLink(link: String) {
         label.text = "Opening on the TV..."
         bar.isIndeterminate = true
         Thread {
@@ -81,8 +125,7 @@ class ShareActivity : Activity() {
             for ((n, uri) in uris.withIndex()) {
                 val (name, knownSize) = info(uri)
                 runOnUiThread { label.text = "Sending ${n + 1}/${uris.size}: $name"; bar.progress = 0 }
-                val mime = contentResolver.getType(uri) ?: ""
-                val open = uris.size == 1 && (mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/"))
+                val open = opens(uris)
                 // The TV needs the size up front; copy to a temporary file when the app sharing doesn't say.
                 val tmp: File? = if (knownSize > 0) null else File(cacheDir, "share.tmp").also { f ->
                     contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }

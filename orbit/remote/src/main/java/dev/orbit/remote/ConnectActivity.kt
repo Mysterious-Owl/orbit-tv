@@ -11,6 +11,7 @@ import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -20,12 +21,14 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Finds Orbit TVs on the Wi-Fi (the TV announces "_orbit._tcp"; as a fallback
- * every address on the network is tried) and pairs with the PIN shown on the TV.
+ * every address on the network is tried) and pairs with the code shown on the TV, or
+ * with the "Open in the app" link of the remote page the TV's QR code opens.
  * If a TV is already paired and answers, the remote opens straight away.
  */
 class ConnectActivity : Activity() {
@@ -40,6 +43,7 @@ class ConnectActivity : Activity() {
     private var multicast: WifiManager.MulticastLock? = null
     private var dp = 1f
     private var scanning = false
+    private var reconnect = false   // open the paired TV by itself as soon as the search finds it
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,32 +67,26 @@ class ConnectActivity : Activity() {
             setPadding(0, (16 * dp).toInt(), 0, (8 * dp).toInt())
         }
         root.addView(list)
+        root.addView(button("Scan the code on the TV", false) { openCamera() })
         root.addView(button("Search again", false) { scan() })
         root.addView(button("Enter the TV's address", false) { manual() })
-        root.addView(text("\nOn the TV: Orbit home \u2192 Connect phone shows the address and PIN.", 13f, R.color.dim))
+        root.addView(text("\nOn the TV: Orbit home \u2192 Phone shows the pairing code and address. The code works only while that screen is open.", 13f, R.color.dim))
+        val update = button("", false) { Updates.tap(this) }
+        fun drawUpdate() { update.text = "App update\n" + Updates.status(this) }
+        drawUpdate()
+        root.addView(update)
+        Updates.onChange = ::drawUpdate
+        Updates.checkDaily(this)
         setContentView(ScrollView(this).apply { addView(root) })
 
+        if (savedInstanceState == null && pairFromLink(intent)) return
         val saved = TvStore.current(this)
-        val pin = TvStore.pin(this)
-        if (saved != null && pin != null && !intent.getBooleanExtra("choose", false)) {
-            status.text = "Connecting to ${saved.name}..."
-            Thread {
-                val code = TvApi.checkPin(saved, pin)
-                main.post {
-                    when (code) {
-                        200 -> openRemote()
-                        401 -> { status.text = "The PIN changed on the TV. Choose the TV again."; scan() }
-                        else -> { status.text = "${saved.name} is not answering. Is it on?"; scan() }
-                    }
-                }
-            }.start()
-        } else {
-            scan()
-        }
+        if (saved != null && !intent.getBooleanExtra("choose", false)) connect(saved) else scan()
     }
 
     override fun onDestroy() {
         stopDiscovery()
+        Updates.onChange = null
         super.onDestroy()
     }
 
@@ -98,7 +96,7 @@ class ConnectActivity : Activity() {
         if (scanning) return
         scanning = true
         spinner.visibility = View.VISIBLE
-        if (found.isEmpty()) status.text = "Looking for your TV..."
+        if (found.isEmpty() && !reconnect) status.text = "Looking for your TV..."
         startDiscovery()
         // Fallback: try every address on this network (takes a few seconds).
         Thread {
@@ -110,7 +108,7 @@ class ConnectActivity : Activity() {
                 for (i in 1..254) {
                     val host = "$prefix.$i"
                     pool.execute {
-                        TvApi.ping(host)?.let { name -> main.post { add(TvAddress(name, host)) } }
+                        TvApi.find(this, host)?.let { tv -> main.post { add(tv) } }
                         left.decrementAndGet()
                     }
                 }
@@ -144,7 +142,7 @@ class ConnectActivity : Activity() {
                             @Suppress("DEPRECATION")
                             val host = r.host?.hostAddress ?: return
                             if (host.contains(':')) return   // IPv6 link-local: use the IPv4 scan result instead
-                            main.post { add(TvAddress(r.serviceName, host, r.port)) }
+                            Thread { TvApi.find(this@ConnectActivity, host, r.port, 2000)?.let { tv -> main.post { add(tv) } } }.start()
                         }
                         override fun onResolveFailed(s: NsdServiceInfo, e: Int) {}
                     })
@@ -168,55 +166,80 @@ class ConnectActivity : Activity() {
     }
 
     private fun add(tv: TvAddress) {
-        if (found.containsKey(tv.host)) return
+        if (isDestroyed || found.containsKey(tv.host)) return
         found[tv.host] = tv
         status.text = "Choose your TV:"
         list.addView(button("\uD83D\uDCFA  ${tv.name}\n${tv.host}", true) { choose(tv) })
+        if (reconnect && TvStore.current(this)?.host == tv.host) {
+            reconnect = false
+            connect(tv)
+        }
     }
 
     // ------------------------------------------------------------------ pairing
 
-    private fun choose(tv: TvAddress) {
-        val known = TvStore.pinFor(this, tv.host)
-        if (known != null) {
-            verify(tv, known, askOnFail = true)
-        } else askPin(tv, null)
+    private fun choose(tv: TvAddress) = connect(tv)
+
+    /** Opens the remote if [tv] proves that it is paired with this phone; else asks for the code. */
+    private fun connect(tv: TvAddress) {
+        status.text = "Connecting to ${tv.name}..."
+        Thread {
+            val known = TvStore.token(this, tv.host) != null
+            val state = TvApi.check(this, tv, fresh = true)
+            main.post {
+                if (isDestroyed) return@post
+                when (state) {
+                    TvState.OK -> { TvStore.select(this, tv); openRemote() }
+                    TvState.SILENT -> { status.text = "Looking for ${tv.name}..."; reconnect = true; scan() }
+                    TvState.TOO_OLD -> { spinner.visibility = View.INVISIBLE; status.text = TvApi.tooOld(tv) }
+                    TvState.STRANGER -> {
+                        add(tv)
+                        askPin(tv, when {
+                            TvStore.fromPinTimes(this) -> "Orbit was updated and now gives every phone its own key. Pair this phone once more."
+                            known -> "This TV does not know this phone any more. Pair again only if this is your TV."
+                            else -> null
+                        })
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun askPin(tv: TvAddress, error: String?) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "6-digit PIN"
+            hint = "6-digit code"
             textSize = 22f
             gravity = Gravity.CENTER
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
-            if (error != null) addView(text(error, 14f, R.color.dim))
+            if (error != null) addView(text(error, 15f, R.color.text))
             addView(input)
         }
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("PIN for ${tv.name}")
-            .setMessage("Shown on the TV: Orbit home \u2192 Connect phone (or Orbit Settings).")
+            .setTitle("Pairing code for ${tv.name}")
+            .setMessage("On the TV, open Orbit home \u2192 Phone and leave it open. Type the code it shows.")
             .setView(box)
-            .setPositiveButton("Connect") { _, _ -> verify(tv, input.text.toString().trim(), askOnFail = true) }
+            .setPositiveButton("Connect") { _, _ -> pair(tv, input.text.toString().filter { it.isDigit() }) }
             .setNegativeButton("Cancel", null)
             .show()
         input.requestFocus()
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
     }
 
-    private fun verify(tv: TvAddress, pin: String, askOnFail: Boolean) {
+    private fun pair(tv: TvAddress, secret: String) {
         status.text = "Connecting to ${tv.name}..."
         Thread {
-            val code = TvApi.checkPin(tv, pin)
+            val old = TvApi.check(this, tv, fresh = true) == TvState.TOO_OLD
+            val error = if (old) null else TvApi.pair(this, tv, secret)
             main.post {
-                when (code) {
-                    200 -> { TvStore.save(this, tv, pin); openRemote() }
-                    401 -> if (askOnFail) askPin(tv, "Wrong PIN, try again.")
-                    429 -> status.text = "Too many wrong PINs. Wait a minute."
-                    else -> status.text = "${tv.name} is not answering."
+                when {
+                    isDestroyed -> {}
+                    old -> status.text = TvApi.tooOld(tv)
+                    error == null -> openRemote()
+                    else -> { add(tv); askPin(tv, error) }
                 }
             }
         }.start()
@@ -239,15 +262,59 @@ class ConnectActivity : Activity() {
                 if (host.isEmpty()) return@setPositiveButton
                 status.text = "Checking $host..."
                 Thread {
-                    val name = TvApi.ping(host, port, 2000)
+                    val tv = TvApi.find(this, host, port, 2000)
                     main.post {
-                        if (name == null) status.text = "No Orbit TV at $host"
-                        else { add(TvAddress(name, host, port)); choose(TvAddress(name, host, port)) }
+                        if (tv == null) status.text = "No Orbit TV at $host"
+                        else { add(tv); choose(tv) }
                     }
                 }.start()
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    /** The phone's own camera app reads the code; the page it opens has an "Open in the app" button. */
+    private fun openCamera() {
+        try {
+            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+            Toast.makeText(this, "Point at the code on the TV, open the link, then tap \u201COpen in the app\u201D", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Open your camera app and point it at the code on the TV", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * "Open in the app" on the remote page: orbitremote://pair?h=<address>&p=<port>&k=<one-time ticket>.
+     * Any page could make such a link, so only home-network addresses count and the user confirms.
+     */
+    private fun pairFromLink(i: Intent): Boolean {
+        val u = i.data?.takeIf { it.scheme == "orbitremote" && it.host == "pair" } ?: return false
+        val host = u.getQueryParameter("h").orEmpty()
+        val port = u.getQueryParameter("p")?.toIntOrNull() ?: 8080
+        val ticket = u.getQueryParameter("k").orEmpty()
+        if (!HOME_ADDRESS.matches(host) || port !in 1..65535 || !Regex("[0-9a-f]{32}").matches(ticket)) return false
+        spinner.visibility = View.INVISIBLE
+        status.text = "TV at $host"
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Pair with this TV?")
+            .setMessage("The TV at $host. Only continue if you just scanned the code on your own TV.")
+            .setPositiveButton("Pair") { _, _ ->
+                status.text = "Connecting..."
+                Thread {
+                    val tv = TvApi.find(this, host, port, 2000)
+                    main.post {
+                        when {
+                            isDestroyed -> {}
+                            tv == null -> { status.text = "No Orbit TV at $host"; scan() }
+                            else -> pair(tv, ticket)
+                        }
+                    }
+                }.start()
+            }
+            .setNegativeButton("Cancel") { _, _ -> scan() }
+            .setOnCancelListener { scan() }
+            .show()
+        return true
     }
 
     private fun openRemote() {
@@ -280,6 +347,10 @@ class ConnectActivity : Activity() {
     }
 
     companion object {
+        /** 10.x, 172.16-31.x and 192.168.x: addresses that only exist inside a home network. */
+        private val HOME_ADDRESS =
+            Regex("(10\\.\\d{1,3}|172\\.(1[6-9]|2\\d|3[01])|192\\.168)\\.\\d{1,3}\\.\\d{1,3}")
+
         fun choose(ctx: Context) =
             ctx.startActivity(Intent(ctx, ConnectActivity::class.java).putExtra("choose", true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

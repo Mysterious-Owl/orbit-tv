@@ -7,6 +7,8 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -45,8 +47,7 @@ class RemoteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val tv = TvStore.current(this)
-        val pin = TvStore.pin(this)
-        if (tv == null || pin == null) { ConnectActivity.choose(this); finish(); return }
+        if (tv == null) { ConnectActivity.choose(this); finish(); return }
 
         val root = FrameLayout(this)
         web = WebView(this).apply {
@@ -58,12 +59,13 @@ class RemoteActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     // Stay on the TV's page; anything else opens in the phone's browser.
-                    if (req.url.host == tv.host) return false
-                    try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (_: Exception) {}
+                    val here = TvStore.current(this@RemoteActivity)
+                    if (here != null && req.url.toString().startsWith(here.base + "/")) return false
+                    if (req.url.scheme == "http" || req.url.scheme == "https") try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (_: Exception) {}
                     return true
                 }
                 override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                    if (req.isForMainFrame) showError("Can't reach ${tv.name} (${tv.host}).\nIs the TV on and on the same Wi-Fi?")
+                    if (req.isForMainFrame) showError(silent())
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     if (errorBox.visibility != View.VISIBLE) web.visibility = View.VISIBLE
@@ -90,12 +92,15 @@ class RemoteActivity : Activity() {
             visibility = View.GONE
             setPadding(48, 48, 48, 48)
             addView(errorText)
-            addView(action("Try again") { load() })
+            // Also finds the TV again when the router gave it a new address.
+            addView(action("Try again") { startActivity(Intent(this@RemoteActivity, ConnectActivity::class.java)); finish() })
             addView(action("Choose another TV") { ConnectActivity.choose(this@RemoteActivity); finish() })
         }
         root.addView(errorBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
         load()
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkWatch)
+        watching = true
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             && QuickRemote.enabled(this)) {
@@ -104,12 +109,45 @@ class RemoteActivity : Activity() {
         if (QuickRemote.enabled(this)) QuickRemote.show(this)
     }
 
-    private fun load() {
-        val tv = TvStore.current(this) ?: return
-        errorBox.visibility = View.GONE
-        web.visibility = View.VISIBLE
-        web.loadUrl("${tv.base}/?k=${Uri.encode(TvStore.pin(this))}")
+    /** The TV has proved who it is, so its page may have this phone's token. */
+    @Volatile private var trusted = false
+    private var network: Network? = null
+    private var watching = false
+
+    /** Another network can have another device at the TV's address: check again before the page goes on. */
+    private val networkWatch = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: Network) = runOnUiThread {
+            val changed = network != null && network != n
+            network = n
+            if (changed && !isDestroyed) load()
+        }
     }
+
+    private var loads = 0
+
+    private fun load() {
+        val tv = TvStore.current(this)
+        if (tv == null) { ConnectActivity.choose(this); finish(); return }
+        val turn = ++loads
+        trusted = false
+        errorBox.visibility = View.GONE
+        web.visibility = View.INVISIBLE
+        web.loadUrl("about:blank")
+        Thread {
+            val state = TvApi.check(this, tv, fresh = true)
+            runOnUiThread {
+                if (isDestroyed || turn != loads) return@runOnUiThread
+                when (state) {
+                    TvState.OK -> { trusted = true; web.visibility = View.VISIBLE; web.loadUrl("${tv.base}/") }
+                    TvState.SILENT -> showError(silent())
+                    TvState.TOO_OLD -> showError(TvApi.tooOld(tv))
+                    TvState.STRANGER -> showError("${tv.name} does not know this phone.\nTap Try again to pair.")
+                }
+            }
+        }.start()
+    }
+
+    private fun silent() = TvStore.current(this).let { "Can't reach ${it?.name} (${it?.host}).\nIs the TV on and on the same Wi-Fi?" }
 
     private fun showError(msg: String) {
         errorText.text = msg
@@ -126,7 +164,7 @@ class RemoteActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    /** Reopened from Connect (singleTask): load again so a TV update or a new PIN shows up. */
+    /** Reopened from Connect (singleTask): load again so a TV update or a new pairing shows up. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -135,16 +173,17 @@ class RemoteActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        web.onResume()
+        if (::web.isInitialized) web.onResume()
     }
 
     override fun onPause() {
-        web.onPause()   // stops the screen view and page timers while the app is in the background
+        if (::web.isInitialized) web.onPause()   // stops the screen view and page timers while the app is in the background
         super.onPause()
     }
 
     override fun onDestroy() {
-        web.destroy()
+        if (watching) getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkWatch)
+        if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
 
@@ -217,10 +256,25 @@ class RemoteActivity : Activity() {
             ConnectActivity.choose(this@RemoteActivity); finish()
         }
 
-        /** The page asked for a new PIN (it changed on the TV): keep it for the notification remote and Share. */
-        @JavascriptInterface fun savePin(pin: String) {
-            val tv = TvStore.current(this@RemoteActivity) ?: return
-            if (pin.isNotBlank()) TvStore.save(this@RemoteActivity, tv, pin.trim())
+        /** System tab "Forget this TV". */
+        @JavascriptInterface fun forgetTv() = runOnUiThread {
+            TvStore.forget(this@RemoteActivity)
+            QuickRemote.hide(this@RemoteActivity)
+            ConnectActivity.choose(this@RemoteActivity); finish()
+        }
+
+        /** This phone's token, for the TV's own page only. */
+        @JavascriptInterface fun token(): String {
+            val tv = TvStore.current(this@RemoteActivity) ?: return ""
+            return if (trusted) TvStore.token(this@RemoteActivity, tv.host).orEmpty() else ""
+        }
+
+        /** The TV refused the token (this phone was removed there): pair again. */
+        @JavascriptInterface fun refused() = runOnUiThread {
+            if (!trusted) return@runOnUiThread
+            trusted = false
+            TvStore.current(this@RemoteActivity)?.let { TvStore.rejected(this@RemoteActivity, it.host, TvStore.token(this@RemoteActivity, it.host)) }
+            startActivity(Intent(this@RemoteActivity, ConnectActivity::class.java)); finish()
         }
 
         /** Screen tab "Landscape": turn the phone sideways and hide the status / navigation bars. */
