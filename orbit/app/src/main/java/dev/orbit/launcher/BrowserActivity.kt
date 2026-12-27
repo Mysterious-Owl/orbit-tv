@@ -35,6 +35,7 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -75,6 +76,8 @@ class BrowserActivity : Activity() {
     private lateinit var star: TextView
     private lateinit var progress: ProgressBar
     private lateinit var cursor: CursorView
+    private lateinit var offline: OfflinePanel
+    private var loadFailed = false   // the page behind [offline] is an error page; cleared by every new load
     private lateinit var bprefs: SharedPreferences
     private val handler = Handler(Looper.getMainLooper())
     private var dp = 1f
@@ -108,13 +111,14 @@ class BrowserActivity : Activity() {
         AdBlock.init(this)
         buildUi()
         setupWeb()
+        offline.start()
         registerReceiver(cmdReceiver, IntentFilter(BrowserLink.ACTION_CMD), BrowserLink.PERMISSION, handler)
 
         val url = intent?.dataString
         val last = bprefs.getString("last", null)
         val lastAt = bprefs.getLong("lastAt", 0)
         when {
-            url != null -> go(url)
+            WebUrl.ok(url) -> go(url!!)
             last != null && System.currentTimeMillis() - lastAt < RESTORE_MS -> go(last)
             else -> showStart()
         }
@@ -150,6 +154,7 @@ class BrowserActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        offline.stop()
         try { unregisterReceiver(cmdReceiver) } catch (_: Exception) {}
         CookieManager.getInstance().flush()
         web.destroy()
@@ -225,6 +230,11 @@ class BrowserActivity : Activity() {
         root.addView(column)
         cursor = CursorView(this)
         root.addView(cursor)
+        offline = OfflinePanel(this, handler, onRetry = { go(it) }, onHome = {
+            startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        })
+        root.addView(offline)
         setContentView(root)
     }
 
@@ -247,6 +257,8 @@ class BrowserActivity : Activity() {
         val s = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
+        s.allowFileAccess = false
+        s.allowContentAccess = false
         s.mediaPlaybackRequiresUserGesture = false
         s.setSupportMultipleWindows(false)       // target=_blank opens in the same page
         s.loadWithOverviewMode = true
@@ -292,10 +304,17 @@ class BrowserActivity : Activity() {
                     val fallback = try {
                         Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url")
                     } catch (_: Exception) { null }
-                    if (fallback != null) go(fallback)
+                    WebUrl.fallback(req.isForMainFrame, fallback)?.let { go(it) }
                 }
                 return true
             }
+
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, error: WebResourceError) {
+                if (req.isForMainFrame) showOffline(req.url.toString())
+            }
+
+            // The message stays up while a new try is loading, and goes when a page really shows.
+            override fun onPageCommitVisible(view: WebView, url: String) = hideOffline()
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 setTvMode(isTvSite(url))
@@ -307,6 +326,7 @@ class BrowserActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 progress.visibility = View.INVISIBLE
                 updateStar()
+                hideOffline()
             }
         }
 
@@ -340,7 +360,7 @@ class BrowserActivity : Activity() {
                 Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         }
 
-        web.setDownloadListener { url, ua, cd, mime, _ -> download(url, ua, cd, mime) }
+        web.setDownloadListener { url, ua, cd, mime, length -> askDownload(url, ua, cd, mime, length) }
     }
 
     private var docStartScript = false
@@ -363,20 +383,40 @@ class BrowserActivity : Activity() {
     /** Load a page, switching to a TV user agent for youtube.com/tv (YouTube's TV layout). */
     private fun go(url: String) {
         if (url.isEmpty()) return
+        // Every address goes through here: typed, from the phone, from another app, from a page.
+        if (!WebUrl.ok(url)) { toast("Orbit Browser only opens web pages"); return }
         val tv = isTvSite(url)
         if (tv != uaIsTv) {
             web.settings.userAgentString = if (tv) TV_UA else normalUa
             uaIsTv = tv
         }
         hideKeyboard()
-        web.requestFocus()
+        if (offline.showing) offline.focus() else web.requestFocus()
+        loadFailed = false
         web.loadUrl(url)
+    }
+
+    private fun showOffline(url: String) {
+        loadFailed = true
+        exitFullscreen()
+        cursor.hide()
+        // Below the top bar when it shows, so the address can still be corrected (Menu).
+        (offline.layoutParams as FrameLayout.LayoutParams).topMargin = if (isTvSite(url)) 0 else (46 * dp).toInt()
+        offline.requestLayout()
+        offline.show(url)
+    }
+
+    private fun hideOffline() {
+        if (loadFailed || !offline.showing) return
+        offline.hide()
+        web.requestFocus()
+        if (!tvMode) { cursor.show(); resetCursorTimer() }
     }
 
     private fun setTvMode(on: Boolean) {
         tvMode = on
         bar.visibility = if (on) View.GONE else View.VISIBLE
-        if (on) cursor.hide() else cursor.show()
+        if (on || offline.showing) cursor.hide() else cursor.show()
         resetCursorTimer()
     }
 
@@ -411,6 +451,8 @@ class BrowserActivity : Activity() {
 
     private fun showStart() {
         exitFullscreen()
+        loadFailed = false
+        hideOffline()
         if (uaIsTv) { web.settings.userAgentString = normalUa; uaIsTv = false }
         setTvMode(false)
         fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
@@ -458,6 +500,7 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
             }
             return true
         }
+        if (offline.showing && code != KeyEvent.KEYCODE_MENU) return super.dispatchKeyEvent(e)
         // Keys from the on-screen keyboard (e.g. its Enter) belong to the text box, not the cursor.
         if (urlBar.hasFocus() || e.deviceId == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD) return super.dispatchKeyEvent(e)
 
@@ -506,7 +549,16 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
 
     private fun onBack(long: Boolean) {
         when {
-            urlBar.hasFocus() -> { hideKeyboard(); web.requestFocus(); if (tvMode) bar.visibility = View.GONE }
+            urlBar.hasFocus() -> {
+                hideKeyboard()
+                if (offline.showing) offline.focus() else web.requestFocus()
+                if (tvMode) bar.visibility = View.GONE
+            }
+            offline.showing -> {   // always leaves the message, also in YouTube's TV layout
+                loadFailed = false
+                hideOffline()
+                if (web.canGoBack()) web.goBack() else finish()
+            }
             customView != null -> exitFullscreen()
             long -> if (tvMode) showStart() else finish()
             tvMode -> {   // YouTube's TV layout uses Escape as its own Back button
@@ -632,14 +684,14 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
     private val cmdReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.getStringExtra("cmd")) {
-                "move" -> if (!tvMode) moveCursor(i.getFloatExtra("dx", 0f) * dp, i.getFloatExtra("dy", 0f) * dp)
-                "click" -> if (!tvMode) { cursor.show(); tap() } else key("ok")
+                "move" -> if (question == null) if (!tvMode && !offline.showing) moveCursor(i.getFloatExtra("dx", 0f) * dp, i.getFloatExtra("dy", 0f) * dp)
+                "click" -> if (question != null) toast("Use the arrows and OK") else if (!tvMode && !offline.showing) { cursor.show(); tap() } else key("ok")
                 "scroll" -> scrollDirect(i.getFloatExtra("dx", 0f) * dp, i.getFloatExtra("dy", 0f) * dp)
                 "key" -> key(i.getStringExtra("key") ?: "")
                 "text" -> typeText(i.getStringExtra("text") ?: "", i.getBooleanExtra("enter", false), i.getBooleanExtra("append", false))
                 "url" -> go(BrowserLink.fixUrl(i.getStringExtra("url") ?: ""))
-                "forward" -> if (web.canGoForward()) web.goForward()
-                "reload" -> web.reload()
+                "forward" -> if (web.canGoForward()) { loadFailed = false; web.goForward() }
+                "reload" -> if (offline.showing) offline.tryAgain() else web.reload()
                 "start" -> showStart()
                 "close" -> finish()
                 "focusurl" -> selectAddressBar()
@@ -654,7 +706,9 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
 
     /** Remote arrow/OK/Back: TV mode sends real keys to the page, otherwise they move the cursor. */
     private fun key(k: String) {
+        question?.let { answer(it, k); return }
         if (k == "back") { onBack(false); return }
+        if (offline.showing && !urlBar.hasFocus()) { offline.key(k); return }
         if (tvMode || urlBar.hasFocus()) {
             val code = when (k) {
                 "up" -> KeyEvent.KEYCODE_DPAD_UP; "down" -> KeyEvent.KEYCODE_DPAD_DOWN
@@ -785,9 +839,38 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
 
     // ------------------------------------------------------------------ misc
 
-    private fun download(url: String, ua: String, cd: String?, mime: String?) {
+    private var question: android.app.AlertDialog? = null
+
+    /** A page can start a download by itself, so ask every time. */
+    private fun askDownload(url: String, ua: String, cd: String?, mime: String?, length: Long) {
+        if (question != null || isFinishing) return
+        if (!WebUrl.ok(url)) { toast("This page can't download that"); return }
+        val name = URLUtil.guessFileName(url, cd, mime)
+        val size = if (length > 0) " (${Files.sizeText(length)})" else ""
+        val app = if (name.endsWith(".apk", ignoreCase = true)) "\n\nThis is an app. Only continue if you trust this site." else ""
+        question = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Download this file?")
+            .setMessage("$name$size\nfrom ${Uri.parse(url).host}$app")
+            .setPositiveButton("Download") { _, _ -> download(url, ua, name) }
+            .setNegativeButton("Cancel", null)
+            .setOnDismissListener { question = null }
+            .show()
+            .also { it.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus() }
+    }
+
+    /** Keys from the phone, while [question] is on the screen. */
+    private fun answer(d: android.app.AlertDialog, k: String) {
+        val yes = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+        val no = d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)
+        when (k) {
+            "back" -> d.dismiss()
+            "ok" -> (if (yes.isFocused) yes else no).performClick()
+            else -> (if (yes.isFocused) no else yes).requestFocus()
+        }
+    }
+
+    private fun download(url: String, ua: String, name: String) {
         try {
-            val name = URLUtil.guessFileName(url, cd, mime)
             val req = DownloadManager.Request(Uri.parse(url))
                 .addRequestHeader("User-Agent", ua)
                 .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
