@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 48 x 28dp switch; "selected" = on. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item android:width="48dp" android:height="28dp">
+                <shape><solid android:color="@color/accent" /><corners android:radius="14dp" /></shape>
+            </item>
+            <item android:width="20dp" android:height="20dp" android:end="4dp" android:gravity="end|center_vertical">
+                <shape android:shape="oval"><solid android:color="#FF07161D" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:width="48dp" android:height="28dp">
+                <shape><solid android:color="#FF444A58" /><corners android:radius="14dp" /></shape>
+            </item>
+            <item android:width="20dp" android:height="20dp" android:gravity="start|center_vertical" android:start="4dp">
+                <shape android:shape="oval"><solid android:color="#FFB4BAC8" /></shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

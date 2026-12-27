@@ -276,8 +276,8 @@ object TvSystem {
 
     fun agentError(): String = when (Agent.state) {
         "waiting" -> "Allow \"USB debugging\" on the TV screen (tick Always allow), then try again"
-        "off" -> "Orbit Agent is off: wireless ADB is not on (TV Settings > Device Preferences > Developer options)"
-        else -> "Orbit Agent is not connected" + (Agent.lastError?.let { ": $it" } ?: "")
+        "off" -> "Full control is off: wireless ADB is not on (TV Settings > Device Preferences > Developer options)"
+        else -> "Full control is not connected" + (Agent.lastError?.let { ": $it" } ?: "")
     }
 
     private fun err(msg: String) = JSONObject().put("ok", false).put("error", msg)

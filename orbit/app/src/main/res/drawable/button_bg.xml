@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wi-Fi screen buttons; "activated" is the main one. The highlight is focus_ring. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true">
+        <shape>
+            <solid android:color="@color/accent" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="#1FFFFFFF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</selector>
