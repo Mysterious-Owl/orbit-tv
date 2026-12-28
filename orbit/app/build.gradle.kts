@@ -38,7 +38,30 @@ android {
     }
 }
 
+// The Orbit Remote phone app travels inside Orbit as assets/OrbitRemote.apk, so phones get exactly the
+// app that was built here and not a file somebody put on the TV.
+val phoneApk = configurations.create("phoneApk") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+abstract class BundlePhoneApp : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val apk: ConfigurableFileCollection
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun run() {
+        val file = apk.asFileTree.matching { include("**/*.apk") }.singleFile
+        file.copyTo(out.get().file("OrbitRemote.apk").asFile, overwrite = true)
+    }
+}
+val bundlePhoneApp = tasks.register<BundlePhoneApp>("bundlePhoneApp") { apk.from(phoneApk) }
+androidComponents.onVariants { v ->
+    v.sources.assets?.addGeneratedSourceDirectory(bundlePhoneApp, BundlePhoneApp::out)
+}
+
 dependencies {
+    phoneApk(project(":remote", "phoneApk"))
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.core:core:1.16.0")
     implementation("com.google.zxing:core:3.5.3")

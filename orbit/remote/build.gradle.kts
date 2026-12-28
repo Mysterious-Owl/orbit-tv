@@ -34,3 +34,18 @@ android {
         abortOnError = false
     }
 }
+
+// Orbit on the TV carries this app and hands it to phones ("Get the app"), see app/build.gradle.kts.
+val phoneApk = configurations.create("phoneApk") {
+    isCanBeConsumed = true
+    isCanBeResolved = false
+}
+androidComponents {
+    onVariants(selector().withBuildType("release")) { v ->
+        artifacts.add(phoneApk.name, v.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+    }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}
