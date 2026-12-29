@@ -19,7 +19,7 @@ From PowerShell in this folder:
 .\tv.ps1 apps             # list all apps -> reports\apps-*.csv
 ```
 
-To control the TV from your phone or laptop, install the **Orbit Remote** Android app (see [docs/orbit.md](docs/orbit.md#orbit-remote-phone-app-android)) or press **Connect phone** on the Orbit home screen and scan the QR code. See [docs/orbit.md](docs/orbit.md).
+To control the TV from your phone or laptop, install the **Orbit Remote** Android app (see [docs/orbit.md](docs/orbit.md#orbit-remote-phone-app-android)) or press **Phone** on the Orbit home screen and scan the QR code. See [docs/orbit.md](docs/orbit.md).
 
 ## What's in this folder
 
@@ -29,7 +29,7 @@ To control the TV from your phone or laptop, install the **Orbit Remote** Androi
 | [removed-apps.txt](removed-apps.txt) | Built-in apps removed from the TV (used by `restore-removed`) |
 | [orbit/](orbit/) | Source code of the Orbit app: home screen, browser, files, remote, agent (Android Studio project) |
 | [fennec/](fennec/) | The memory config tried with Fennec (not in use) |
-| [apks/](apks/) | Installer for the **OrbitRemote** phone app |
+| [apks/](apks/) | The first **OrbitRemote** phone app (1.0.0). Newer ones are on the [releases page](https://github.com/Mysterious-Owl/orbit-tv/releases) |
 | `reports/` | CSV reports created by `tv.ps1` (not in git) |
 | [docs/](docs/) | Documentation (below) |
 

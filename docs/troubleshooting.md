@@ -16,13 +16,14 @@ TV not connected (...). Is it on, on Wi-Fi, with USB debugging on?
 
 - Phone on the **same Wi-Fi** as the TV (not mobile data, not a guest network).
 - Orbit Settings → Phone remote = **On**.
-- The TV IP changed: use **Connect phone** again for the new QR code.
+- The TV IP changed: press **Phone** on the Orbit home screen and scan the new code. The phone app finds the TV by itself.
 - Check from the PC: `Invoke-WebRequest http://192.168.1.50:8080/api/ping` should return `{"ok":true}`.
 
-## "Wrong PIN" / "Too many wrong PINs"
+## The phone has to pair again / the code is refused
 
-- The PIN is in Orbit Settings. Scanning the QR code fills it in automatically.
-- After 10 wrong tries the API locks for 1 minute.
+- The code is on the TV under Orbit home → **Phone**, and works only while that screen is open. It is new every time. Scanning the QR code fills it in automatically.
+- **"Too many wrong codes"**: press Back on the TV and open **Phone** again. Phones that are already paired keep working.
+- **"Update the Orbit Remote app"**: the phone still has the app from before this change. Tap **Get the new app**, install it over the old one, then pair once.
 
 ## Arrows / Back / typing from the phone don't work
 
@@ -69,9 +70,11 @@ Firefox and Fennec (Gecko engine) used up the 1 GB of RAM. Android then killed s
 
 That's the **Orbit Agent** asking for access to the TV's own ADB (see [orbit.md](orbit.md#orbit-agent)). Tick **Always allow from this computer** and press **OK**. It's needed only once.
 
-If the remote says "Orbit Agent is off":
+**Only accept it right after installing Orbit, after tapping Connect, or when connecting your own PC.** If it shows up at any other moment, choose **Cancel**: another device on the Wi-Fi may be asking, and accepting gives it full control of the TV.
+
+If the remote says "Full control is off":
 - Wireless ADB is off. Turn on Developer options → USB debugging (and network debugging if shown), or from the PC: `adb tcpip 5555`.
-- Then Orbit Settings → Orbit Agent, or the remote's System tab → Connect agent.
+- Then Orbit Settings → Phone remote → Full control, or the remote's System tab → Connect.
 
 ## Phone remote: arrows don't work in the YouTube app
 
@@ -104,5 +107,5 @@ A factory reset undoes everything: Settings → Device Preferences → About →
 
 1. Turn on Developer options + USB debugging again, and accept the ADB popup.
 2. `.\tv.ps1 orbit-install`
-3. Accept the Orbit Agent popup, and put `apks\OrbitRemote-1.0.0.apk` back in `Download/Orbit/OrbitRemote.apk` for phones
+3. Accept the Orbit Agent popup. Then pair the phones again (Orbit home → Phone); the phone app comes with Orbit (System tab → Get the app)
 4. Remove apps again: for each line in `removed-apps.txt`, run `.\tv.ps1 uninstall <package>`. Then disable the ones in [tv-changes.md §2](tv-changes.md#2-disabled-apps-still-installed-switched-off).

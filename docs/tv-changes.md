@@ -88,7 +88,7 @@ Undo all: `.\tv.ps1 restore-removed`. Undo one: `.\tv.ps1 reinstall <package>`.
 | Orbit storage permission + "install unknown apps" | Allowed | Receive files and APKs from the phone | App info → Permissions |
 | Screensaver (`screensaver_components`) | `dev.orbit.launcher/.ClockDream` (Orbit clock) after 15 min (`screen_off_timeout=900000`) | Google's Backdrop screensaver was removed; with no screensaver the TV went to standby instead | TV Settings → Device Preferences → Screen saver |
 | `user_rotation` | 0 (landscape) | Firefox's first-run screens left the TV sideways | Nothing to undo |
-| ADB key `orbit@tv` (Orbit Agent) | Trusted once you accept the popup | Lets Orbit press keys in every app, close apps, Clear RAM, take screenshots | Settings → Developer options → Revoke USB debugging authorizations (also removes the PC's key) |
+| ADB key `orbit@tv` (Orbit Agent) | Trusted once you accept the popup (never accept one you did not expect) | Lets Orbit press keys in every app, close apps, Clear RAM, take screenshots | Settings → Developer options → Revoke USB debugging authorizations (also removes the PC's key) |
 | Gallery apps `com.mitv.gallery`, `com.android.gallery3d` | Hidden in Orbit (still installed) | Orbit Files replaces them | Orbit Settings → Hidden apps |
 
 ## 7. Known firmware behaviour (not caused by these changes)

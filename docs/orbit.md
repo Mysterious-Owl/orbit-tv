@@ -1,6 +1,6 @@
 # Orbit: home screen, browser, files and phone/laptop remote
 
-Orbit (`dev.orbit.launcher`, v0.3.0) was built from scratch for this TV in this project. The source is in [orbit/](../orbit/), so everything can be changed: name, colours, layout and features. It replaces the TV's home screen and contains:
+Orbit (`dev.orbit.launcher`, v1.1.0) was built from scratch for this TV in this project. The source is in [orbit/](../orbit/), so everything can be changed: name, colours, layout and features. It replaces the TV's home screen and contains:
 
 - the **home screen** (no ads or recommendations);
 - **Orbit Browser**, a light browser with an ad blocker;
@@ -12,12 +12,12 @@ APK size: ~480 KB. RAM: home ~20 MB; the browser only while open (~160–250 MB,
 
 ## Using it on the TV
 
-- **Top bar:** clock and date, **Inputs**, **Connect phone**, **Settings**.
-- **Favourites:** a row of your chosen apps. Defaults: YouTube, Browser, Files, Live TV.
-- **All apps:** every launchable app, A–Z, 8 per row. Includes Orbit's own **Browser** and **Files**. The two old Gallery apps are hidden; Files replaces them, and they can be shown again in Settings → Hidden apps.
+- **Top bar:** clock and date, **Inputs**, **Phone** (pairing code), **Settings**.
+- **Favourites:** a row of large coloured tiles with your chosen apps. Defaults: YouTube, Browser, Files, Live TV, YouTube app. Anything connected (HDMI/AV with a signal, USB drives) comes at the end of the row.
+- **All apps:** every other launchable app, A–Z, 6 per row. Favourites are not repeated here. The two old Gallery apps are hidden; Files replaces them, and they can be shown again in Settings → Hidden apps.
 - **App options:** hold **OK** on a tile, or press **Menu**:
   - Add to / Remove from favourites, Move left / right (in Favourites)
-  - Hide from All apps
+  - Hide this app
   - App info
   - Uninstall (store apps only)
 - **Back** does nothing on the home screen.
@@ -44,7 +44,10 @@ A browser built on the TV's own WebView (Chrome 138 engine), made for 1 GB of RA
 - **Memory guard:** if the TV's free memory drops below 75 MB, the page is stopped with a message. This happens before Android starts killing system processes, which is what restarted the TV with Firefox. Below 120 MB a warning toast appears.
 - **Frees its memory:** the browser runs in its own process (`dev.orbit.launcher:browser`) and closes completely when you leave it (Home, another app, screensaver). Open it again within 2 hours and it reopens the last page.
 - While a video plays, the screensaver doesn't start.
-- Links to apps (YouTube app, Play Store) stay in the browser. Downloads go to `Download/Orbit/`.
+- Only web pages (`http`, `https`) open, whoever asks. Links to apps (YouTube app, Play Store) stay in the browser.
+- **Downloads:** the browser asks before every download, then saves it to `Download/Orbit/`.
+
+**When a page can't load** (for example the TV dropped off Wi-Fi): a full screen says what is wrong, with **Try again** and **Home**. It tries again by itself when the network comes back. Back always leaves it.
 
 ### Orbit Files
 
@@ -61,7 +64,7 @@ One screen for everything stored on the TV. It replaces the two Gallery apps (`c
 
 ### Inputs (HDMI, AV, antenna, USB)
 
-- **Sources row:** appears under the clock only when something is live: an HDMI or AV input with a signal, or a mounted USB drive. Select it to switch to that input.
+- **Connected inputs:** an HDMI or AV input with a signal, or a mounted USB drive, shows as a tile at the end of the favourites. Select it to switch to that input.
 - **Inputs button** (top bar): re-checks every input (about 4 s each) and lists all of them; ● means a signal was found.
 - **When the check runs:** about 2 s after the home screen opens (at most once every 10 minutes), and whenever you press Inputs.
 - **How it works:**
@@ -78,14 +81,15 @@ One screen for everything stored on the TV. It replaces the two Gallery apps (`c
 
 | Setting | What it does |
 |---|---|
-| Clock format | 12-hour / 24-hour |
+| 24-hour clock | On / off |
 | After power-on, show | **Orbit home** (default): Live TV opens first (Xiaomi firmware), then Orbit comes in front ~3 s later. Or **Live TV** |
 | Phone remote | Turns the web server on port 8080 on or off |
-| Remote control permission | Accessibility service on/off (needed for typing, and for arrows when the Agent is off) |
-| Orbit Agent | Connected / Waiting / Not connected; select to connect (see below) |
-| Links sent from the phone open in | **Orbit Browser** (default, YouTube links too) or the matching app |
-| Phone remote PIN | Shows the PIN; select to make a new one |
-| Hidden apps | Show hidden apps again |
+| Arrow keys and typing | Accessibility service on/off (needed for typing, and for arrows when the Agent is off) |
+| Full control (the Orbit Agent) | Connected / Waiting / Not connected; select to connect (see below) |
+| Open links from the phone in | **Orbit Browser** (default, YouTube links too) or the matching app |
+| Pairing code | **New code** opens the pairing screen. The code is new every time and works only while that screen is open |
+| Paired phones | Every paired phone and browser, with **Remove**, and **Remove all** at the end |
+| Hidden apps | A switch per hidden app, to show it again |
 | Android settings | Opens the TV's normal settings |
 
 ## Orbit Agent
@@ -95,7 +99,9 @@ Android 9 doesn't let a normal app press keys in other apps, close apps, see wha
 - **One-time setup:**
   1. The first time, the TV shows **"Allow USB debugging?"** with an RSA key named `orbit@tv`.
   2. Tick **Always allow from this computer** and press **OK**.
-  3. If the popup was missed: Orbit Settings → **Orbit Agent** (or the remote's System tab → Connect agent).
+  3. If the popup was missed: Settings → Phone remote → **Full control** (or the remote's System tab → Connect).
+- **Never accept an "Allow USB debugging?" popup you did not expect.** It gives whoever asks full control of the TV: installing apps, reading files, watching the screen. It is expected only right after you install Orbit, tap **Connect**, or connect your own PC. At any other moment choose **Cancel**: someone on the Wi-Fi is trying to connect.
+- **Port 5555** (wireless ADB) is open to the whole Wi-Fi while USB debugging is on. Keys you allowed before get in without asking; anything else gets the popup. To shut it, turn off USB debugging in Developer options; Orbit then loses the Agent's features. If you ever allowed a key by mistake: Developer options → **Revoke USB debugging authorisations**, restart the TV, then allow only Orbit and your PC again.
 - **Needs:** wireless ADB to stay on (it survives restarts on this TV). The private key is stored in Orbit's private data (`files/agent/`).
 - **Gives the remote:**
   - real key presses in every app (YouTube app, players, games);
@@ -110,15 +116,15 @@ Android 9 doesn't let a normal app press keys in other apps, close apps, see wha
 
 ## Orbit Remote phone app (Android)
 
-A small Android app (`dev.orbit.remote`, 45 KB, Android 7+) that wraps the same remote page and adds what only an app can do. Source: [orbit/remote/](../orbit/remote/). APK: [apks/OrbitRemote-1.0.0.apk](../apks/OrbitRemote-1.0.0.apk).
+A small Android app (`dev.orbit.remote`, 45 KB, Android 7+) that wraps the same remote page and adds what only an app can do. Source: [orbit/remote/](../orbit/remote/). APK: `OrbitRemote` on the [latest release](https://github.com/Mysterious-Owl/orbit-tv/releases/latest), next to `OrbitTV` for the TV.
 
 **Install on the phone:**
-- Easiest: open the remote page in the phone browser and tap **Get the Orbit Remote app** at the top (shown on Android phones). Or Files tab → Received files → `OrbitRemote.apk` → Download to this device.
+- Easiest: open the remote page in the phone browser and open **System** → **Get the app** (shown on Android phones; right after a scan it is also offered at the top). The app is inside Orbit itself, built together with it; a file on the TV is never used.
 - Then open the downloaded file and allow "install unknown apps" for your browser when asked.
 
 **First start:**
 1. The app finds the TV by itself. The TV announces "Orbit TV (MiTV-AXSO0)" on the Wi-Fi; as a fallback, the app tries every address on the network.
-2. Tap the TV and enter the PIN (Orbit home → Connect phone).
+2. On the TV open Orbit home → **Phone** and leave it open. Tap the TV in the app and enter the code. Or without typing: **Scan the code on the TV**, open the link the camera shows, then tap **Open in the app** on the page.
 3. After that, the app opens straight into the remote.
 
 **What it adds to the web remote:**
@@ -126,31 +132,30 @@ A small Android app (`dev.orbit.remote`, 45 KB, Android 7+) that wraps the same 
 | Feature | How |
 |---|---|
 | **Phone volume buttons** | Change the TV volume while the app is open |
-| **Share to TV** | In any app, Share → **Send to TV**. Links open in Orbit Browser (YouTube links too); other text is searched. Photos/videos/files are sent to `Download/Orbit`; a single photo/video/song opens on the TV right away |
+| **Share to TV** | In any app, Share → **Send to TV**. It shows what will be sent; nothing happens before you tap **Send**. Links open in Orbit Browser (YouTube links too); other text is searched. Photos/videos/files are sent to `Download/Orbit`; a single photo/video/song opens on the TV right away |
 | **Notification remote** | Vol −, ⏯, Vol +, Back, Home in the notification shade and lock screen. Switch on/off in System → This phone ("Remote in the notification bar"); on by default |
-| **Switch TV** | Tap the TV name at the top right (or System → This phone → Switch TV) to pick another TV or pair again. If the PIN changes on the TV, typing the new one on the page also saves it for the notification remote and Share |
-| **Remote tab** | Fits one phone screen with no scrolling: D-pad, Back/Home/Recent, volume, media keys and a one-line "Type on the TV" box (Send = replace + Enter, Add = append) |
+| **Switch TV** | Tap the TV name at the top right (or System → This phone → Switch TV) to pick another TV or pair again |
 | Files tab | Upload uses the phone's file picker; "Download to this device" saves to the phone's Downloads |
 | **Share this phone's screen** | Screen tab → **Share** (tick **Sound** to send the phone's sound too). Android asks what to share: pick **Share entire screen**. The TV shows the phone full screen; turn the phone sideways for a full-width picture. Stop: **Stop** on the page, **Stop** in the notification, or Back on the TV remote. Needs Android 10+ for sound. Protected video (Netflix-type) and some banking apps show black |
 
-**Screen sharing and Wi-Fi.** The TV's Wi-Fi chip only does 2.4 GHz. Put the phone on the 5 GHz network (same router) and, if possible, the TV on a network cable. When the Wi-Fi is slow, the phone lowers the picture quality by itself, and the picture may freeze for a moment instead of falling behind. How it works: the phone encodes its screen as H.264 (up to 1280 px, 0.6 to 5 Mbps) and its sound as AAC, and sends both over one connection to the TV on port 8081. The connection opens only with the remote PIN (10 wrong tries lock it for 60 s). Source: [ScreenShare.kt](../orbit/remote/src/main/java/dev/orbit/remote/ScreenShare.kt) (phone), [Cast.kt](../orbit/app/src/main/java/dev/orbit/launcher/Cast.kt) (TV).
+**Screen sharing and Wi-Fi.** The TV's Wi-Fi chip only does 2.4 GHz. Put the phone on the 5 GHz network (same router) and, if possible, the TV on a network cable. When the Wi-Fi is slow, the phone lowers the picture quality by itself, and the picture may freeze for a moment instead of falling behind. How it works: the phone encodes its screen as H.264 (up to 1280 px, 0.6 to 5 Mbps) and its sound as AAC, and sends both over one connection to the TV on port 8081. The connection opens only for a paired phone. Source: [ScreenShare.kt](../orbit/remote/src/main/java/dev/orbit/remote/ScreenShare.kt) (phone), [Cast.kt](../orbit/app/src/main/java/dev/orbit/launcher/Cast.kt) (TV).
 
-If the TV doesn't answer, the app shows **Try again** / **Choose another TV**. If the PIN is changed on the TV, the app asks for the new one.
+If the TV doesn't answer, the app shows **Try again** / **Choose another TV**. If the phone was removed on the TV, the app asks for a new code. If the router gives the TV a new address, the app finds the TV again without asking (see [Security](#security)).
 
 ## Phone and laptop remote
 
 1. Phone/laptop and TV on the same Wi-Fi.
-2. On the TV: Orbit → **Connect phone** → scan the QR code. Or open `http://192.168.1.50:8080` and enter the PIN from Orbit Settings.
-3. The PIN is remembered. Tip: "Add to Home screen" on the phone for an app-like icon.
+2. On the TV: Orbit → **Phone** → scan the QR code. Or open `http://192.168.1.50:8080` and enter the code shown there. The TV says **Phone connected** and closes the code screen.
+3. The phone stays paired until you remove it on the TV (Settings → Phone remote) or tap **Forget this TV** (System tab). A browser remembers the TV by its address, so a new address needs a new scan. Tip: "Add to Home screen" on the phone for an app-like icon.
 
 | Tab | Does |
 |---|---|
-| **Remote** | Arrows + OK, Back, Home, Recent, volume, rewind/play-pause/forward, Menu. Hold an arrow or volume to repeat. One-line **Type on the TV** box: Send = replace the text + Enter, Add = append. Fits one phone screen (no scrolling) |
-| **Touchpad** | Top: link/search box + **Open**, then **Address bar** (selects the TV browser's address bar; it gets a blue ring), **Start page** (the browser's home; opens the browser if closed) and **YouTube** (TV layout). Middle: touchpad (move = cursor, tap = click, two fingers = scroll). Bottom: back / forward / reload / close, and a typing box: **Type** puts the text in, **↵** types + Enter (empty box = just Enter). Text goes to the address bar if selected, else the box selected on the page, else (YouTube TV layout and other-site frames) as key presses; with nothing selected on a normal page it opens as a link/search |
+| **Remote** | All buttons at the bottom, for one thumb: Back, Home, keyboard; arrows + OK with volume and Mute beside them; rewind/play-pause/forward, Menu; YouTube, Browser, Live TV. Hold an arrow or volume to repeat. The keyboard button opens the **Type on the TV** box: Send = replace the text + Enter, Add = append. While Orbit's own player plays, its card is at the top (tap the title for position and previous/next/repeat/stop) |
+| **Touch** | Top: link/search box + **Open**, then **Address bar** (selects the TV browser's address bar; it gets a blue ring), **Start page** (the browser's home; opens the browser if closed) and **YouTube** (TV layout). Middle: touchpad (move = cursor, tap = click, two fingers = scroll). Bottom: back / forward / reload / close, and a typing box: **Type** puts the text in, **↵** types + Enter (empty box = just Enter). Text goes to the address bar if selected, else the box selected on the page, else (YouTube TV layout and other-site frames) as key presses; with nothing selected on a normal page it opens as a link/search |
 | **Screen** | Live picture of the TV; tap = tap on the TV, swipe = swipe. **Landscape** = full-screen sideways view with Back/Home/play/volume on the side (phone Back exits). **Speed**: Normal (~0.9 pictures/s), Fast (~1.7/s, measured), Saver. Needs the Agent. Protected video (Netflix-type) is black |
-| **Apps** | Inputs (green dot = signal; tap to switch), favourites and all apps; tap to open |
+| **Apps** | Recent apps on the TV; inputs (green dot = signal; tap to switch), favourites and all apps; tap to open |
 | **Files** | Browse TV storage, Received files and USB drives with photo/video previews. Bar at the bottom: path, ← folder above, ↑ upload here, ▶ box = open on the TV after upload (remembered). Tap a file: Play/Open on the TV, Download to this device, Delete. **Playlists:** tap the circles next to videos/songs (numbers = play order), set repeat (off / all / one) and shuffle, then **Play**; or **Play all** for the folder. While something plays, a player card shows title, position and ⏮ ⏯ ⏭ repeat ⏹. On the TV remote: OK = pause, ←/→ = 10 s, ↑/↓ = previous/next |
-| **System** | Free memory and **Clear RAM**; running apps with MB and **Close**; storage (free space, Received folder size); biggest apps. Agent status + Connect. In the phone app: notification remote switch and Switch TV |
+| **System** | Free memory and **Clear RAM**; running apps with MB and **Close**; storage (free space, Received folder size); biggest apps. Full control status + Connect. **Forget this TV**. In the phone app: notification remote switch and Switch TV |
 
 **Swipe left/right** anywhere (not on the touchpad, the TV picture or a text box) to move to the next/previous tab. Buttons outside the D-pad press on release, so a swipe across them presses nothing.
 
@@ -168,9 +173,14 @@ If the TV doesn't answer, the app shows **Try again** / **Choose another TV**. I
 
 ### Security
 
-- Every `/api/` call needs the 6-digit PIN (`?k=PIN` or header `X-Key`); 10 wrong PINs lock the API for 60 s.
+- **Nothing on the Wi-Fi is encrypted.** The remote, file transfers and screen sharing use plain connections. Someone on your Wi-Fi with the right tools can read them, including a phone's token, and then use the remote as that phone. So use it only on a home Wi-Fi you trust, never on a guest or public network. If in doubt: Settings → Phone remote → **Remove all**, then pair again.
+- **Pairing code:** 6 digits, accepted only while the pairing screen is open on the TV. It is new every time, works once and lasts 5 minutes (then a new one shows). After 5 wrong tries the screen must be opened again.
+- **Paired phones:** each phone and browser gets its own long random token. The TV keeps only a hash of it. Wrong codes or tokens from others never lock out a paired phone. Remove one phone, or all, in Settings → Phone remote. A phone app that was opened from the browser page (**Open in the app**) is removed together with that browser.
+- **The phone checks the TV first:** before the phone app sends its token, the TV has to prove that it is the one the phone paired with (HMAC over a random number and the TV's address). This also finds the TV again after its address changed. The remote page in a browser can't do this check, so on a phone the app is the better choice.
+- The token travels in a header, never in an address. Downloads use a link that works for that one file, for 10 minutes.
+- **Limits:** a connection without a valid token gets 5 s of silence and 15 s in total, at most 50 header lines (16 KB), and 12 at a time per device. Idle connections can't keep paired phones out.
 - File access is limited to `/storage` (TV storage and USB). Paths like `../` are refused.
-- Plain HTTP on your local network: home Wi-Fi only. Make a new PIN in Orbit Settings if it leaks.
+- Unexpected "Allow USB debugging?" popups and port 5555: see [Orbit Agent](#orbit-agent).
 
 ## How it works
 
@@ -178,16 +188,18 @@ The TV app also announces itself on the Wi-Fi as `_orbit._tcp` (mDNS) on port 80
 
 ```
 orbit/remote/                      Orbit Remote phone app: ConnectActivity (find + pair), RemoteActivity (remote page),
-                                   ShareActivity (Send to TV), QuickRemote (notification), Tv.kt (address, PIN, HTTP)
+                                   ShareActivity (Send to TV), QuickRemote (notification), Tv.kt (address, token, HTTP), TvProof.kt (is this my TV?)
 orbit/app/src/main/
 ├── AndroidManifest.xml            Activities, services, receivers, FileProvider, internal permission
 ├── assets/remote.html             The phone/laptop remote page (single file, no dependencies; also used by the phone app)
 ├── java/dev/orbit/launcher/
-│   ├── HomeActivity.kt            Home screen: clock, favourites, app grid, options menu, QR dialog
-│   ├── AppAdapter.kt              Tiles (focus zoom, OK = open, hold OK / Menu = options)
+│   ├── HomeActivity.kt            Home screen: clock, favourites, app grid, options menu
+│   ├── PairActivity.kt            Full-screen pairing: QR code, address, code
+│   ├── AppAdapter.kt              Big tiles and grid tiles (focus zoom, OK = open, hold OK / Menu = options)
 │   ├── Apps.kt                    App list (+ Orbit's Browser/Files), Prefs, Net (LAN IP)
 │   ├── SettingsActivity.kt        Orbit settings screen
 │   ├── BrowserActivity.kt         Orbit Browser (own process): cursor, TV mode, memory guard
+│   ├── OfflinePanel.kt            "Not connected to Wi-Fi" screen in the browser, tries again by itself
 │   ├── BrowserLink.kt             Commands between the remote server and the browser process
 │   ├── AdBlock.kt                 Host blocklist + YouTube ad script
 │   ├── FilesActivity.kt           Orbit Files
@@ -197,7 +209,10 @@ orbit/app/src/main/
 │   ├── Agent.kt                   ADB client to 127.0.0.1:5555 (RSA auth, shell streams)
 │   ├── TvSystem.kt                Running apps, Close/Clear RAM, storage, screenshot, key/tap
 │   ├── RemoteService.kt           Foreground service: web server, starts the Agent
-│   ├── RemoteServer.kt            Small HTTP server (plain sockets, 6 worker threads)
+│   ├── RemoteServer.kt            Small HTTP server (plain sockets, 6 requests at a time)
+│   ├── PhoneAuth.kt               Pairing code, paired phones, tokens (no Android code, unit tested)
+│   ├── HttpGuard.kt               Limits on requests and idle connections (unit tested)
+│   ├── WebUrl.kt                  Which addresses the browser may load (unit tested)
 │   ├── OrbitAccessibilityService.kt  Back/Home/Recents, focus movement, OK, typing
 │   ├── Sources.kt, InputScanner.kt   Inputs, USB drives, signal check
 │   ├── ClockDream.kt              "Orbit clock" screensaver
@@ -213,12 +228,17 @@ Design choices for a 1 GB, 32-bit TV:
 
 ### Remote API
 
-All endpoints except `/` and `/api/ping` need the PIN. Responses are JSON (`{"ok":true,...}` or `{"ok":false,"error":"..."}`) unless noted.
+All endpoints except `/`, `/api/ping`, `/api/pair` and `/api/app` need a paired phone's token in the header `X-Key`. Responses are JSON (`{"ok":true,...}` or `{"ok":false,"error":"..."}`) unless noted.
 
 | Method | Path | Parameters / body | Does |
 |---|---|---|---|
 | GET | `/` | | The remote page |
-| GET | `/api/ping` | | Health check (no PIN): `{"ok":true,"orbit":true,"name":"Orbit TV (MiTV-AXSO0)"}` |
+| GET | `/api/ping` | `n` (random text, 16–64) and `i` (the phone's ids), both optional | Health check; for a paired phone also the `proof` that this is its TV: `{"ok":true,"orbit":true,"auth":2,"name":"Orbit TV (MiTV-AXSO0)"}` |
+| POST | `/api/pair` | JSON body: `code`, `name` | Pairs while the code shows on the TV; returns the phone's `token` and `id` |
+| GET | `/api/app` | | The phone app (APK) |
+| POST | `/api/unpair` | | Unpairs the phone that asks |
+| POST | `/api/handoff` | | A one-time `ticket` (2 minutes) that pairs the phone app from the browser page |
+| POST | `/api/ticket` | `path` | A `ticket` (10 minutes) to download that one file |
 | GET | `/api/info` | | `model`, `accessibility`, `browser` (on screen), `agent` state, `memory`, `screenW/H` |
 | GET | `/api/apps` | | `favourites` and `apps` (`label`, `pkg`) |
 | GET | `/api/icon` | `pkg` | App icon, 96×96 PNG |
@@ -231,7 +251,7 @@ All endpoints except `/` and `/api/ping` need the PIN. Responses are JSON (`{"ok
 | POST | `/api/browser` | `cmd` = `open` (`url`), `move` (`dx`,`dy` in dp), `click`, `scroll` (`dy`), `forward`, `reload`, `start`, `close`, `focusurl` (select the address bar) | Orbit Browser control |
 | POST | `/api/upload` | `name`, `dir` (optional), `open=1` (optional), body = file bytes | Save to `dir` or `Download/Orbit/` |
 | GET | `/api/files` | `path` (empty = places) | Folder listing |
-| GET | `/api/file` | `path` | Download a file (streamed) |
+| GET | `/api/file` | `path`, or `t` = ticket | Download a file (streamed) |
 | GET | `/api/thumb` | `path` | JPEG preview of a photo/video |
 | POST | `/api/delete` | `path` | Delete a file or folder |
 | POST | `/api/openfile` | `path` | Open a file on the TV |
@@ -248,11 +268,14 @@ All endpoints except `/` and `/api/ping` need the PIN. Responses are JSON (`{"ok
 Example from the PC:
 
 ```powershell
-$k = "<PIN>"
-Invoke-RestMethod "http://192.168.1.50:8080/api/key?key=volup&k=$k" -Method Post
-Invoke-RestMethod "http://192.168.1.50:8080/api/url?k=$k" -Method Post -Body "youtube.com/tv"
-Invoke-RestMethod "http://192.168.1.50:8080/api/upload?name=photo.jpg&open=1&k=$k" -Method Post -InFile .\photo.jpg
-Invoke-RestMethod "http://192.168.1.50:8080/api/clearram?k=$k" -Method Post
+$tv = "http://192.168.1.50:8080"
+# Once, while the code shows on the TV (Orbit home > Phone). Keep the token private.
+$token = (Invoke-RestMethod "$tv/api/pair" -Method Post -ContentType "application/json" -Body '{"code":"<code>","name":"My PC"}').token
+$h = @{ "X-Key" = $token }
+Invoke-RestMethod "$tv/api/key?key=volup" -Method Post -Headers $h
+Invoke-RestMethod "$tv/api/url" -Method Post -Headers $h -Body "youtube.com/tv"
+Invoke-RestMethod "$tv/api/upload?name=photo.jpg&open=1" -Method Post -Headers $h -InFile .\photo.jpg
+Invoke-RestMethod "$tv/api/clearram" -Method Post -Headers $h
 ```
 
 ## Building and installing

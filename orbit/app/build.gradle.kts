@@ -12,8 +12,8 @@ android {
         // The TV runs Android 9 (API 28). Targeting 28 keeps simple file access
         // to the Download folder for files sent from the phone.
         targetSdk = 28
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "1.1.0"
     }
 
     buildTypes {
