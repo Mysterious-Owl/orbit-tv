@@ -13,7 +13,7 @@
     .\tv.ps1 enable  <package>    Turn an app back on
     .\tv.ps1 uninstall <package>  Remove an app (built-in apps: removed for user, can be restored)
     .\tv.ps1 reinstall <package>  Bring back a built-in app removed with 'uninstall'
-    .\tv.ps1 restore              Re-enable everything we disabled (PatchWall, Mi TV+, updater, Google home)
+    .\tv.ps1 restore              Re-enable everything we disabled (PatchWall, Mi TV+, updater, Google home, galleries)
     .\tv.ps1 orbit-build          Build the Orbit home screen app (orbit\ folder)
     .\tv.ps1 orbit-install        Install Orbit, grant permissions, make it the home screen
     .\tv.ps1 google-home          Switch back to Google's home screen
@@ -51,7 +51,9 @@ $DisabledByUs = @(
     "com.mitv.tvhome.atv",            # PatchWall
     "com.mitv.tvhome.mitvplus",       # Mi TV+
     "com.xiaomi.mitv.updateservice",  # Xiaomi firmware updater
-    "com.google.android.tvlauncher"   # Google TV home (replaced by Orbit)
+    "com.google.android.tvlauncher",  # Google TV home (replaced by Orbit)
+    "com.mitv.gallery",               # Xiaomi Gallery (replaced by Orbit Files)
+    "com.android.gallery3d"           # Android Gallery (replaced by Orbit Files)
 )
 $OrbitPkg = "dev.orbit.launcher"
 $OrbitApk = Join-Path $PSScriptRoot "orbit\app\build\outputs\apk\release\app-release.apk"

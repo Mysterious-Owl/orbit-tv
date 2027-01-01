@@ -43,7 +43,7 @@ Per-app storage comes from Android's own stored figures (`dumpsys diskstats`), w
 | `reinstall <package>` | Bring back a built-in app removed with `uninstall` |
 | `disable <package>` | Turn an app off (stays installed) |
 | `enable <package>` | Turn an app back on |
-| `restore` | Re-enable PatchWall, Mi TV+, the Xiaomi updater and Google's home screen |
+| `restore` | Re-enable PatchWall, Mi TV+, the Xiaomi updater, Google's home screen and the two Gallery apps |
 | `restore-removed` | Bring back every built-in app in `removed-apps.txt` |
 
 ## Orbit
