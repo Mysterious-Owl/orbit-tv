@@ -65,22 +65,22 @@ Status as of 1 Jan 2027. `[x]` done, `[ ]` to do, `[?]` needs a decision or a ch
 - [x] Fixed: screen view crashed Orbit (native `copyPixelsFromBuffer` SIGSEGV), which made the remote unreachable. Now converted in Kotlin
 - [x] TV input services (`com.droidlogic.*`) protected from Close / Clear RAM
 - [x] Key delay measured: `input keyevent` takes **1.4-1.9 s** per key on this TV
-- [x] Faster keys built and installed: arrows/OK/Back/Home/Menu/media keys are written straight into the TV's remote receiver (`/dev/input/event0`, codes from its key layout); others still use `input keyevent`. `sendevent` test: key arrives normally. Each press is logged (`adb logcat -s OrbitKey`)
+- [x] Faster keys built and installed: arrows/OK/Back/Home/Menu/media keys are written straight into the TV's remote receiver (`/dev/input/event0`, codes from its key layout); others still use `input keyevent`. `sendevent` test: key arrives normally.
 - [x] Faster keys in the YouTube app checked (1 Jan): 67-94 ms per key. Clear RAM there freed ~80 MB and left YouTube open
 
 ## 6. Orbit Remote phone app
 
-- [x] Android app (`orbit/remote`, 45 KB): finds the TV (mDNS + network scan), PIN pairing, the remote page inside
+- [x] Android app (`orbit/remote`, ~60 KB): finds the TV (mDNS + network scan), pairing with a code from the TV, the remote page inside
 - [x] Phone volume buttons control the TV; Share → Send to TV (links, photos, files); notification remote
 - [x] Download link on the remote page (Android phones) and in Received files
 - [x] Installed and used on the Galaxy S25 (works on the 5 GHz network too)
 - [x] LocalSend uninstalled from the TV (20 Dec): Send to TV / Files tab replace it
 - [x] Touchpad tab reworked (address bar / start page / YouTube buttons, Type + Enter), swipe between tabs, landscape + speed for the screen view, Files bar + media player with playlists
-- [ ] Install on the second phone: paired, but its Wireless debugging was off. Open it on that phone and share IP:port, or use "Get the Orbit Remote app" on the TV's page
+- [ ] Install 1.2.0 on the second phone: from the [latest release](https://github.com/Mysterious-Owl/orbit-tv/releases/latest), or System → **Get the app** on the TV's page
 
 ## 7. Screen sharing
 
-- [x] **Phone → TV** (Screen tab → Share): H.264 video + AAC sound to the TV (port 8081, PIN checked), fits portrait/landscape, Stop from the page, notification or TV Back
+- [x] **Phone → TV** (Screen tab → Share): H.264 video + AAC sound to the TV (encrypted, paired phones only), fits portrait/landscape, Stop from the page, notification or TV Back
 - [x] Copes with slow Wi-Fi: drops frames and lowers quality when the link backs up, raises it again when clear. Smoother with the phone on 5 GHz
 - [ ] Check the picture and sound on the TV during a longer share (adb screenshots can't capture the video layer)
 - [ ] **Laptop → TV: parked** (21 Dec). Plan: browser screen capture needs HTTPS or a Chrome flag, then WebRTC to a TV receiver
@@ -90,7 +90,8 @@ Status as of 1 Jan 2027. `[x]` done, `[ ]` to do, `[?]` needs a decision or a ch
 - [x] Phone app encrypted with the TV's own certificate; paired phones moved over without a new code
 - [x] Setting to turn the unencrypted browser remote off
 - [x] Checked on the TV and the S25: remote, apps, screen view, files, upload, download, volume keys, forget + pair again
-- [ ] Share the phone's screen once from the new app (the TV side was tested from the PC; the phone asks for your permission)
+- [x] Phone's screen shared to the TV from the new app (S25, 1 Jan)
+- [x] Released as [1.2.0](https://github.com/Mysterious-Owl/orbit-tv/releases/tag/v1.2.0); docs updated
 - [ ] Left open: **ADB port 5555** is open to the Wi-Fi while the Agent is used (see docs/orbit.md, Orbit Agent)
 
 ## Open questions / checks

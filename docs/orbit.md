@@ -5,7 +5,7 @@ Orbit (`dev.orbit.launcher`, v1.2.0) was built from scratch for this TV in this 
 - the **home screen** (no ads or recommendations);
 - **Orbit Browser**, a light browser with an ad blocker;
 - **Orbit Files**, one place for received files, photos, videos, music and USB drives;
-- a **phone/laptop remote** web page;
+- a **remote** for phones and laptops: the encrypted [Orbit Remote](#orbit-remote-phone-app-android) app, or a web page;
 - the **Orbit Agent**, which lets Orbit act like a computer connected over ADB.
 
 APK size: ~610 KB, with the phone app inside. RAM: home ~20 MB; the browser only while open (~160–250 MB, freed when you leave it).
@@ -31,7 +31,7 @@ A browser built on the TV's own WebView (Chrome 138 engine), made for 1 GB of RA
 | Arrows | Move the mouse cursor. Hold to speed up. Pushing against a screen edge scrolls the page |
 | OK | Click. Hold OK and use the arrows to drag (sliders, seek bars) |
 | Back | Previous page. Hold Back to close the browser |
-| Menu | Type an address (opens the keyboard) |
+| Menu | Type an address (opens the keyboard). In the YouTube TV layout: mouse pointer on / off |
 | Play/Pause | Play/pause the video on the page |
 
 - **Top bar:** ← → ⟳ ⌂ (start page), address box, ☆ bookmark, ✕ close.
@@ -91,6 +91,7 @@ One screen for everything stored on the TV. It replaces the two Gallery apps (`c
 | Pairing code | **New code** opens the pairing screen. The code is new every time and works only while that screen is open |
 | Paired phones | Every paired phone and browser, with **Remove**, and **Remove all** at the end |
 | Hidden apps | A switch per hidden app, to show it again |
+| App update | Shows whether a newer version is out; select it to check or install (see [Updating](#updating)) |
 | Android settings | Opens the TV's normal settings |
 
 ## Orbit Agent
@@ -125,7 +126,7 @@ A small Android app (`dev.orbit.remote`, ~60 KB, Android 8+) that wraps the same
 
 **First start:**
 1. The app finds the TV by itself. The TV announces "Orbit TV (MiTV-AXSO0)" on the Wi-Fi; as a fallback, the app tries every address on the network.
-2. On the TV open Orbit home → **Phone** and leave it open. Tap the TV in the app and enter the code. Or without typing: **Scan the code on the TV**, open the link the camera shows, then tap **Open in the app** on the page.
+2. On the TV open Orbit home → **Phone** and leave it open. Tap the TV in the app and enter the code (the [safest way](#security)). Or without typing: **Scan the code on the TV**, open the link the camera shows, then tap **Open in the app** on the page.
 3. After that, the app opens straight into the remote.
 
 **What it adds to the web remote:**
@@ -276,6 +277,8 @@ All endpoints except `/`, `/api/ping`, `/api/pair` and `/api/app` need a paired 
 
 Example from the PC:
 
+This uses the unencrypted port, so **Remote in web browsers** must be on.
+
 ```powershell
 $tv = "http://192.168.1.50:8080"
 # Once, while the code shows on the TV (Orbit home > Phone). Keep the token private.
@@ -286,6 +289,15 @@ Invoke-RestMethod "$tv/api/url" -Method Post -Headers $h -Body "youtube.com/tv"
 Invoke-RestMethod "$tv/api/upload?name=photo.jpg&open=1" -Method Post -Headers $h -InFile .\photo.jpg
 Invoke-RestMethod "$tv/api/clearram" -Method Post -Headers $h
 ```
+
+## Updating
+
+Both apps look for a new [release](https://github.com/Mysterious-Owl/orbit-tv/releases) on GitHub, at most once a day, when you open the screen below. Nothing is installed until you choose it and confirm Android's own question.
+
+1. **TV first:** Orbit Settings → **App update**.
+2. **Then the phone:** in Orbit Remote, tap the TV's name at the top right → **App update**.
+
+A newer phone app can need the newer Orbit on the TV, and then says so. Paired phones stay paired. To install by hand, use the two APKs from the release, or `.\tv.ps1 orbit-install` for the TV.
 
 ## Building and installing
 

@@ -16,6 +16,7 @@ TV not connected (...). Is it on, on Wi-Fi, with USB debugging on?
 
 - Phone on the **same Wi-Fi** as the TV (not mobile data, not a guest network).
 - Orbit Settings → Phone remote = **On**.
+- In a browser: Orbit Settings → **Remote in web browsers** = **On**. When it is off, only the Orbit Remote app works.
 - The TV IP changed: press **Phone** on the Orbit home screen and scan the new code. The phone app finds the TV by itself.
 - Check from the PC: `Invoke-WebRequest http://192.168.1.50:8080/api/ping` should return `{"ok":true,...}`.
 
@@ -23,7 +24,19 @@ TV not connected (...). Is it on, on Wi-Fi, with USB debugging on?
 
 - The code is on the TV under Orbit home → **Phone**, and works only while that screen is open. It is new every time. Scanning the QR code fills it in automatically.
 - **"Too many wrong codes"**: press Back on the TV and open **Phone** again. Phones that are already paired keep working.
-- **"Update the Orbit Remote app"**: the phone still has the app from before this change. Tap **Get the new app**, install it over the old one, then pair once.
+- **"Update the Orbit Remote app"**: the phone app is too old for the Orbit on the TV. Tap **Get the new app** and install it over the old one. Pair again only if it asks for a code.
+
+## Orbit Remote refuses to connect
+
+- **"Orbit on … is too old for this app"**: the phone was updated before the TV. Update Orbit on the TV, then open the app again ([how to update](orbit.md#updating)).
+- **"… did not prove who it is"**: what answered is not the TV you paired with, or Orbit was reinstalled or its data was cleared. Open Orbit Remote and, if this is your TV, pair again at home. If you changed nothing on the TV, first check that the phone is on your own Wi-Fi.
+
+## Sharing the phone's screen
+
+- **Nothing is shared:** choose **Share entire screen** when Android asks.
+- **Black picture:** protected video (Netflix-type) and some banking apps don't allow it.
+- **No sound:** tick **Sound** before you tap **Share**. It needs Android 10 or newer, and some apps don't let their sound be shared.
+- **Blurry, or it freezes for a moment:** the Wi-Fi is slow. Put the phone on the 5 GHz network and, if possible, the TV on a network cable.
 
 ## Arrows / Back / typing from the phone don't work
 

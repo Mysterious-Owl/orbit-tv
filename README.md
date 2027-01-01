@@ -1,6 +1,6 @@
 # Xiaomi TV setup — Orbit
 
-A Mi TV (MiTV-AXSO0, Android 9) turned into a lighter, phone-like TV: Xiaomi and Google extras are removed, there's a custom ad-free home screen (**Orbit**) with its own light browser (ad blocking, YouTube TV layout), a file browser, and a phone/laptop remote that can see the screen and control every app.
+A Mi TV (MiTV-AXSO0, Android 9) turned into a lighter, phone-like TV: Xiaomi and Google extras are removed, there's a custom ad-free home screen (**Orbit**) with its own light browser (ad blocking, YouTube TV layout), a file browser, and a remote for phones and laptops that can see the screen and control every app. The Android app, **Orbit Remote**, is encrypted and can also show the phone's screen and sound on the TV.
 
 | | |
 |---|---|
@@ -19,7 +19,12 @@ From PowerShell in this folder:
 .\tv.ps1 apps             # list all apps -> reports\apps-*.csv
 ```
 
-To control the TV from your phone or laptop, install the **Orbit Remote** Android app (see [docs/orbit.md](docs/orbit.md#orbit-remote-phone-app-android)) or press **Phone** on the Orbit home screen and scan the QR code. See [docs/orbit.md](docs/orbit.md).
+**Get the apps:** both are on the [latest release](https://github.com/Mysterious-Owl/orbit-tv/releases/latest), `OrbitTV` for the TV and `OrbitRemote` for the phone. After that they find their own updates ([how to update](docs/orbit.md#updating)).
+
+**Control the TV:**
+
+- **Android phone:** install [Orbit Remote](docs/orbit.md#orbit-remote-phone-app-android), press **Phone** on the Orbit home screen and type the code in the app.
+- **Any other phone or laptop:** press **Phone** and scan the QR code, or open the address shown. This works in the browser and is [not encrypted](docs/orbit.md#security).
 
 ## What's in this folder
 
@@ -36,7 +41,6 @@ To control the TV from your phone or laptop, install the **Orbit Remote** Androi
 ## Documentation
 
 - [TODO.md](TODO.md): what's done, what's next, and open decisions
-
 - [docs/tv-changes.md](docs/tv-changes.md): every change made to the TV, and how to undo each one
 - [docs/tv-ps1.md](docs/tv-ps1.md): reference for every `tv.ps1` command
 - [docs/orbit.md](docs/orbit.md): Orbit home, Browser, Files, Agent and the phone/laptop remote (how to use it, how it works, API)
