@@ -7,8 +7,6 @@ import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 import android.os.Environment
 import android.os.storage.StorageManager
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** A picture source: an HDMI/AV/antenna input, or a USB drive. */
 data class Source(
@@ -26,7 +24,7 @@ object Sources {
         val tim = ctx.getSystemService(TvInputManager::class.java)
         tim?.tvInputList?.forEach { info ->
             if (info.isHidden(ctx)) return@forEach
-            val kind = SourceProbe.typeName(info.type)
+            val kind = InputKind.of(info.type)
             if (kind == "other") return@forEach
             out += Source(
                 id = info.id,
@@ -117,43 +115,8 @@ object InputDetect {
 }
 
 
-/** Diagnostics used to find out how this TV reports connected inputs. */
-object SourceProbe {
-
-    fun probe(ctx: Context): JSONObject {
-        val out = JSONObject()
-
-        // 1. Standard Android TV input framework
-        val tim = ctx.getSystemService(TvInputManager::class.java)
-        val inputs = JSONArray()
-        tim?.tvInputList?.forEach { info ->
-            inputs.put(JSONObject()
-                .put("id", info.id)
-                .put("type", info.type)
-                .put("label", info.loadLabel(ctx).toString())
-                .put("custom", info.loadCustomLabel(ctx)?.toString())
-                .put("passthrough", info.isPassthroughInput)
-                .put("hidden", info.isHidden(ctx))
-                .put("state", try { tim.getInputState(info.id) } catch (t: Throwable) { t.toString() }))
-        }
-        out.put("tvInputs", inputs)
-        out.put("liveSources", JSONArray(Sources.list(ctx).filter { it.live }.map { it.label }))
-
-        // 2. Results of the last signal scan
-        out.put("scanned", JSONObject(InputDetect.known.mapValues { it.value }))
-        out.put("lastScanAgoSec", if (InputDetect.lastScan == 0L) JSONObject.NULL
-            else (android.os.SystemClock.elapsedRealtime() - InputDetect.lastScan) / 1000)
-
-        // 3. Removable storage
-        val sm = ctx.getSystemService(StorageManager::class.java)
-        out.put("volumes", JSONArray(sm.storageVolumes.map {
-            JSONObject().put("desc", it.getDescription(ctx)).put("removable", it.isRemovable)
-                .put("state", it.state).put("primary", it.isPrimary)
-        }))
-        return out
-    }
-
-    fun typeName(t: Int) = when (t) {
+object InputKind {
+    fun of(t: Int) = when (t) {
         TvInputInfo.TYPE_HDMI -> "hdmi"
         TvInputInfo.TYPE_COMPOSITE, TvInputInfo.TYPE_SVIDEO, TvInputInfo.TYPE_COMPONENT, TvInputInfo.TYPE_SCART -> "av"
         TvInputInfo.TYPE_TUNER -> "tuner"

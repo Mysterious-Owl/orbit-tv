@@ -10,7 +10,6 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Bundle
-import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
@@ -24,109 +23,55 @@ import android.widget.Toast
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.EOFException
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketTimeoutException
+import java.io.IOException
 
 /**
- * Screen sharing receiver: a phone (Orbit Remote app) sends its screen as H.264 video, plus
- * raw PCM sound, over one TCP connection on port [PORT]. [CastActivity] shows it full screen.
- *
- * Protocol (big-endian):
- *   phone -> TV  "ORBITCAST 2 <token> <device name>\n"      TV -> phone  "OK\n" or "ERR <reason>\n"
- *   (the token is the one the phone got when it paired, see [PhoneAuth])
- *   then packets: type (1 byte), length (4 bytes), payload
+ * Screen sharing receiver: a phone (Orbit Remote app) sends its screen as H.264 video and its sound as AAC.
+ * It asks for it with POST /api/cast on the encrypted connection, like any other call; after the reply the same
+ * connection carries packets (big-endian): type (1 byte), length (4 bytes), payload
  *     1 size   : int width, int height
  *     2 config : H.264 codec config (SPS/PPS)
  *     3 video  : long ptsUs, byte flags (1 = key frame), H.264 data
- *     4 audio  : PCM 16-bit stereo 48 kHz (old phones' app)
  *     5 bye
  *     6 audio config : AAC-LC 48 kHz stereo codec config (csd-0)
  *     7 audio  : one AAC frame
+ * [CastActivity] shows it full screen.
  */
 object Cast {
-    const val PORT = 8081
-    private const val TAG = "OrbitCast"
+    private var current: HttpServer.Link? = null
+    private var waiting: HttpServer.Link? = null
+    @Volatile var name = ""
+        private set
 
-    @Volatile var pending: Socket? = null
-    @Volatile var pendingName = ""
-    @Volatile private var current: Socket? = null
-    private var server: ServerSocket? = null
-    /** Phones that have not shown their token yet: 5 s, and only a few at a time. */
-    private val lobby = Lobby<Socket>(8, 3, 5000, SystemClock::elapsedRealtime) { try { it.close() } catch (_: Exception) {} }
-
-    fun start(ctx: Context) {
-        if (server != null) return
-        val app = ctx.applicationContext
-        Thread({
-            try {
-                val ss = ServerSocket(PORT)
-                ss.soTimeout = 1000   // to look for connections that took too long
-                server = ss
-                while (!ss.isClosed) {
-                    val s = try { ss.accept() } catch (_: SocketTimeoutException) { lobby.expire(); continue }
-                    if (!lobby.enter(s, s.inetAddress?.hostAddress.orEmpty())) { s.close(); continue }
-                    Thread({ handshake(app, s) }, "cast-hello").start()
-                }
-            } catch (e: Exception) {
-                if (server != null) Log.w(TAG, "Cast server stopped", e)
-            }
-        }, "cast-server").start()
-    }
-
-    fun stop() {
-        val ss = server; server = null
-        try { ss?.close() } catch (_: Exception) {}
+    /** One share at a time: the newest wins. */
+    @Synchronized fun show(ctx: Context, link: HttpServer.Link, name: String) {
         end()
+        link.timeout(20_000)            // the phone sends at least ~10 frames a second; silence = gone
+        current = link
+        waiting = link
+        this.name = name
+        ctx.startActivity(Intent(ctx, CastActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
 
-    /** Closes the running share (TV Back button, or a new phone takes over). */
-    fun end() {
-        try { current?.close() } catch (_: Exception) {}
+    /** The share that still needs a screen, once. */
+    @Synchronized fun take(): HttpServer.Link? = waiting.also { waiting = null }
+
+    /** Closes the running share (a new phone takes over, or the phone was removed). */
+    @Synchronized fun end() {
+        current?.hangUp()
         current = null
+        waiting = null
     }
 
-    private fun handshake(ctx: Context, s: Socket) {
-        try {
-            s.soTimeout = 5000
-            s.tcpNoDelay = true
-            val line = readLine(s) ?: return s.close()
-            val parts = line.split(' ', limit = 4)
-            val out = s.getOutputStream()
-            when {
-                parts.size < 3 || parts[0] != "ORBITCAST" -> { s.close(); return }
-                parts[1] == "1" -> { out.write("ERR ${RemoteServer.OLD_PHONE}\n".toByteArray()); s.close(); return }
-                Phones.auth(ctx).find(parts[2]) == null -> {
-                    out.write("ERR This phone is not paired with the TV. Open Orbit Remote to pair it.\n".toByteArray()); s.close(); return
-                }
-            }
-            lobby.leave(s)
-            out.write("OK\n".toByteArray()); out.flush()
-            s.soTimeout = 20_000            // the phone sends at least ~10 frames a second; silence = gone
-            end()                            // one share at a time: the newest wins
-            current = s
-            pending = s
-            pendingName = parts.getOrNull(3).orEmpty().ifBlank { "Phone" }
-            ctx.startActivity(Intent(ctx, CastActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        } catch (e: Exception) {
-            Log.w(TAG, "Handshake failed", e)
-            try { s.close() } catch (_: Exception) {}
-        } finally {
-            lobby.leave(s)
-        }
-    }
-
-    private fun readLine(s: Socket): String? {
-        val sb = StringBuilder()
-        val input = s.getInputStream()
-        while (sb.length < 300) {
-            val c = input.read()
-            if (c < 0) return null
-            if (c == '\n'.code) return sb.toString().trim()
-            sb.append(c.toChar())
-        }
-        return null
+    /** Longest sensible payload per packet type: a phone can't make the TV set aside more than this. */
+    fun fits(type: Int, length: Int) = when (type) {
+        1 -> length == 8
+        2, 6 -> length in 1..4096
+        3 -> length in 10..4 * 1024 * 1024
+        5 -> length == 0
+        7 -> length in 1..64 * 1024
+        else -> false
     }
 }
 
@@ -138,7 +83,7 @@ class CastActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var surface: Surface? = null
     @Volatile private var running = false
     private var reader: Thread? = null
-    private var socket: Socket? = null
+    private var link: HttpServer.Link? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,7 +93,7 @@ class CastActivity : Activity(), SurfaceHolder.Callback {
         root.addView(view, FrameLayout.LayoutParams(1, 1, Gravity.CENTER))
         label = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 22f; gravity = Gravity.CENTER
-            text = "Waiting for ${Cast.pendingName}..."
+            text = "Waiting for ${Cast.name}..."
         }
         root.addView(label, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(root)
@@ -167,17 +112,16 @@ class CastActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceDestroyed(h: SurfaceHolder) { stopReader(); surface = null }
 
     private fun startReader() {
-        val s = Cast.pending ?: return
-        Cast.pending = null
-        socket = s
+        val s = Cast.take() ?: return
+        link = s
         running = true
-        val name = Cast.pendingName
+        val name = Cast.name
         reader = Thread({ read(s, name) }, "cast-read").also { it.start() }
     }
 
     private fun stopReader() {
         running = false
-        try { socket?.close() } catch (_: Exception) {}
+        link?.hangUp()
         reader?.join(1500)
         reader = null
     }
@@ -190,20 +134,23 @@ class CastActivity : Activity(), SurfaceHolder.Callback {
         label.text = ""
     }
 
-    private fun read(s: Socket, name: String) {
+    private fun read(s: HttpServer.Link, name: String) {
         var codec: MediaCodec? = null
         var audio: AudioTrack? = null
         var width = 0; var height = 0
         val info = MediaCodec.BufferInfo()
         var ended = "Screen sharing ended"
         try {
-            val input = DataInputStream(BufferedInputStream(s.getInputStream(), 512 * 1024))
+            val input = DataInputStream(BufferedInputStream(s.input, 128 * 1024))
             while (running) {
                 val type = input.readUnsignedByte()
                 val len = input.readInt()
-                if (len < 0 || len > 16 * 1024 * 1024) throw IllegalStateException("bad packet")
+                if (!Cast.fits(type, len)) throw IOException("Bad packet $type, $len bytes")
                 when (type) {
-                    1 -> { width = input.readInt(); height = input.readInt() }
+                    1 -> {
+                        width = input.readInt(); height = input.readInt()
+                        if (width !in 16..1920 || height !in 16..1920) throw IOException("Bad picture size")
+                    }
                     2 -> {
                         val csd = ByteArray(len).also { input.readFully(it) }
                         drain?.let { it.stop(); drain = null }
@@ -223,11 +170,6 @@ class CastActivity : Activity(), SurfaceHolder.Callback {
                         val data = ByteArray(len - 9).also { input.readFully(it) }
                         val c = codec ?: continue
                         queue(c, data, pts, if (flags and 1 != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
-                    }
-                    4 -> {
-                        val pcm = ByteArray(len).also { input.readFully(it) }
-                        val a = audio ?: newAudio().also { audio = it }
-                        play(a, pcm, pcm.size)
                     }
                     5 -> { ended = "$name stopped sharing"; break }
                     6 -> {
@@ -261,7 +203,6 @@ class CastActivity : Activity(), SurfaceHolder.Callback {
                             d.releaseOutputBuffer(o, false)
                         }
                     }
-                    else -> input.skipBytes(len)
                 }
             }
         } catch (e: Exception) {
@@ -272,7 +213,7 @@ class CastActivity : Activity(), SurfaceHolder.Callback {
             try { aac?.stop(); aac?.release() } catch (_: Exception) {}
             aac = null; buffered = 0
             try { audio?.stop(); audio?.release() } catch (_: Exception) {}
-            try { s.close() } catch (_: Exception) {}
+            s.close()
             if (running) runOnUiThread {
                 Toast.makeText(this, ended, Toast.LENGTH_SHORT).show()
                 finish()

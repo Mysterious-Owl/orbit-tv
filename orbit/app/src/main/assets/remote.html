@@ -1191,7 +1191,7 @@ addEventListener('resize', navH); navH();
 noApp();
 if (scanned && !window.OrbitApp) pair(scanned); else init();
 setInterval(() => {
-  if (token && !asking) api('/api/info').then(j => { info = j; $('acc-hint').style.display = j.accessibility ? 'none' : 'block'; }).catch(() => {});
+  if (token && !asking && !document.hidden) api('/api/info').then(j => { info = j; $('acc-hint').style.display = j.accessibility ? 'none' : 'block'; }).catch(() => {});
 }, 15000);
 </script>
 </body>

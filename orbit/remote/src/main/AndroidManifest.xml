@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Downloads from the TV that go on in the background. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:allowBackup="false"
@@ -49,6 +51,7 @@
         <!-- "Share to TV" from any app: links open in Orbit Browser, files are sent to the TV. -->
         <activity
             android:name=".ShareActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/share_label"
@@ -71,10 +74,15 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <service
+            android:name=".DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Buttons of the notification remote. -->
         <receiver
             android:name=".QuickRemoteReceiver"
             android:exported="false" />
-        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <receiver android:name="dev.orbit.shared.UpdateReceiver" android:exported="false" />
     </application>
 </manifest>

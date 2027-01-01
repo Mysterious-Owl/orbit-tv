@@ -1,5 +1,6 @@
 package dev.orbit.remote
 
+import dev.orbit.shared.Updates
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -84,8 +85,12 @@ class ConnectActivity : Activity() {
         if (saved != null && !intent.getBooleanExtra("choose", false)) connect(saved) else scan()
     }
 
+    override fun onStop() {
+        stopDiscovery()   // it keeps the Wi-Fi awake
+        super.onStop()
+    }
+
     override fun onDestroy() {
-        stopDiscovery()
         Updates.onChange = null
         super.onDestroy()
     }
@@ -185,7 +190,7 @@ class ConnectActivity : Activity() {
         status.text = "Connecting to ${tv.name}..."
         Thread {
             val known = TvStore.token(this, tv.host) != null
-            val state = TvApi.check(this, tv, fresh = true)
+            val state = TvApi.check(this, tv)
             main.post {
                 if (isDestroyed) return@post
                 when (state) {
@@ -232,7 +237,7 @@ class ConnectActivity : Activity() {
     private fun pair(tv: TvAddress, secret: String) {
         status.text = "Connecting to ${tv.name}..."
         Thread {
-            val old = TvApi.check(this, tv, fresh = true) == TvState.TOO_OLD
+            val old = TvApi.check(this, tv) == TvState.TOO_OLD
             val error = if (old) null else TvApi.pair(this, tv, secret)
             main.post {
                 when {

@@ -133,7 +133,7 @@ class OfflinePanel(
     }
 
     private fun describe() {
-        val youtube = hostOf(url).endsWith("youtube.com")
+        val youtube = WebUrl.isYouTube(android.net.Uri.parse(url).host)
         val back = if (youtube) "YouTube will open by itself when it\u2019s back." else "The page will open by itself when it\u2019s back."
         when (net) {
             Net.OFF -> { title.text = "The TV is not connected to Wi-Fi"; detail.text = back }
@@ -144,8 +144,6 @@ class OfflinePanel(
             }
         }
     }
-
-    private fun hostOf(u: String) = android.net.Uri.parse(u).host.orEmpty()
 
     // ------------------------------------------------------------------ views
 

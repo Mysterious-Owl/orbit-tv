@@ -3,21 +3,22 @@ package dev.orbit.remote
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.net.http.SslCertificate
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -29,6 +30,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import dev.orbit.shared.Proof
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The remote itself: the TV's own remote page (Remote, Touchpad, Screen, Apps,
@@ -59,10 +63,23 @@ class RemoteActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     // Stay on the TV's page; anything else opens in the phone's browser.
-                    val here = TvStore.current(this@RemoteActivity)
+                    val here = link
                     if (here != null && req.url.toString().startsWith(here.base + "/")) return false
                     if (req.url.scheme == "http" || req.url.scheme == "https") try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (_: Exception) {}
                     return true
+                }
+                /** No authority knows the TV's certificate. It is the right one, or the page does not open. */
+                override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                    val here = link
+                    val shown = SslCertificate.saveState(error.certificate)?.getByteArray("x509-certificate")
+                    if (here != null && shown != null && error.url.startsWith(here.base + "/") && Proof.same(Proof.sha256(shown), here.pin.cert)) handler.proceed()
+                    else {
+                        handler.cancel()
+                        if (here != null && error.url.startsWith(here.base + "/")) {
+                            TvStore.unlink(this@RemoteActivity, here.host)
+                            showError("This is not the TV this phone is paired with.\nTap Try again.")
+                        }
+                    }
                 }
                 override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                     if (req.isForMainFrame) showError(silent())
@@ -81,7 +98,7 @@ class RemoteActivity : Activity() {
                     catch (_: Exception) { fileCallback = null; false }
                 }
             }
-            setDownloadListener { url, ua, cd, mime, _ -> download(url, ua, cd, mime) }
+            setDownloadListener { url, _, cd, mime, _ -> download(url, cd, mime) }
         }
         root.addView(web)
 
@@ -111,7 +128,11 @@ class RemoteActivity : Activity() {
 
     /** The TV has proved who it is, so its page may have this phone's token. */
     @Volatile private var trusted = false
+    /** Where the page comes from, encrypted. */
+    @Volatile private var link: TvLink? = null
     private var network: Network? = null
+    private var visible = false
+    private var stale = false   // the network changed while the app was in the background
     private var watching = false
 
     /** Another network can have another device at the TV's address: check again before the page goes on. */
@@ -119,7 +140,7 @@ class RemoteActivity : Activity() {
         override fun onAvailable(n: Network) = runOnUiThread {
             val changed = network != null && network != n
             network = n
-            if (changed && !isDestroyed) load()
+            if (changed && !isDestroyed) { if (visible) load() else stale = true }
         }
     }
 
@@ -130,15 +151,22 @@ class RemoteActivity : Activity() {
         if (tv == null) { ConnectActivity.choose(this); finish(); return }
         val turn = ++loads
         trusted = false
+        stale = false
         errorBox.visibility = View.GONE
         web.visibility = View.INVISIBLE
         web.loadUrl("about:blank")
         Thread {
-            val state = TvApi.check(this, tv, fresh = true)
+            val state = TvApi.check(this, tv)
             runOnUiThread {
                 if (isDestroyed || turn != loads) return@runOnUiThread
                 when (state) {
-                    TvState.OK -> { trusted = true; web.visibility = View.VISIBLE; web.loadUrl("${tv.base}/") }
+                    TvState.OK -> {
+                        link = TvStore.link(this, tv.host)
+                        trusted = true
+                        web.visibility = View.VISIBLE
+                        web.clearSslPreferences()
+                        web.loadUrl("${link?.base}/")
+                    }
                     TvState.SILENT -> showError(silent())
                     TvState.TOO_OLD -> showError(TvApi.tooOld(tv))
                     TvState.STRANGER -> showError("${tv.name} does not know this phone.\nTap Try again to pair.")
@@ -173,10 +201,12 @@ class RemoteActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::web.isInitialized) web.onResume()
+        visible = true
+        if (::web.isInitialized) { web.onResume(); if (stale) load() }
     }
 
     override fun onPause() {
+        visible = false
         if (::web.isInitialized) web.onPause()   // stops the screen view and page timers while the app is in the background
         super.onPause()
     }
@@ -184,8 +214,12 @@ class RemoteActivity : Activity() {
     override fun onDestroy() {
         if (watching) getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkWatch)
         if (::web.isInitialized) web.destroy()
+        keys.shutdown()
         super.onDestroy()
     }
+
+    private val keys = Executors.newSingleThreadExecutor()
+    private val sending = AtomicBoolean()
 
     /** Phone volume buttons change the TV's volume while the remote is open. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -194,7 +228,8 @@ class RemoteActivity : Activity() {
             KeyEvent.KEYCODE_VOLUME_DOWN -> "voldown"
             else -> return super.onKeyDown(keyCode, event)
         }
-        Thread { TvApi.post(this, "/api/key?key=$key") }.start()
+        // Held down, the button repeats faster than the TV answers: never let keys pile up.
+        if (sending.compareAndSet(false, true)) keys.execute { try { TvApi.post(this, "/api/key?key=$key") } finally { sending.set(false) } }
         return true
     }
 
@@ -232,20 +267,16 @@ class RemoteActivity : Activity() {
         fileCallback = null
     }
 
-    /** "Download to this device" in the Files tab. */
-    private fun download(url: String, ua: String, cd: String?, mime: String?) {
-        try {
-            val name = URLUtil.guessFileName(url, cd, mime)
-            val req = DownloadManager.Request(Uri.parse(url))
-                .addRequestHeader("User-Agent", ua)
-                .setTitle(name)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-            getSystemService(DownloadManager::class.java).enqueue(req)
-            Toast.makeText(this, "Downloading $name", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Can't download: ${e.message}", Toast.LENGTH_LONG).show()
-        }
+    /** "Download to this device" in the Files tab. Only from the TV. */
+    private fun download(url: String, cd: String?, mime: String?) {
+        val base = link?.base ?: return
+        if (!url.startsWith("$base/api/")) return
+        // The TV sends the name as filename*=UTF-8''..., which guessFileName doesn't know.
+        val name = cd?.substringAfter("filename*=UTF-8''", "")?.let { Uri.decode(it) }
+            ?.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "_")?.trim('.', ' ')?.take(200)?.ifEmpty { null }
+            ?: URLUtil.guessFileName(url, cd, mime)
+        DownloadService.start(this, url.removePrefix(base), name, mime)
+        Toast.makeText(this, "Downloading $name", Toast.LENGTH_SHORT).show()
     }
 
     /** Small API the remote page uses when it runs inside this app (window.OrbitApp). */

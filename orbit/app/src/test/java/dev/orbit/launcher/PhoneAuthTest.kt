@@ -1,5 +1,6 @@
 package dev.orbit.launcher
 
+import dev.orbit.shared.Proof
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -122,9 +123,28 @@ class PhoneAuthTest {
 
     @Test fun proofMatchesThePhoneApp() {
         // The same numbers are in the phone app's TvProofTest.
-        assertEquals("5a4bdb539e7e8b70bdb75180217488aca850f35d407f0e1e322d02bd1334ac67", PhoneAuth.sign(PhoneAuth.proofKey("ab".repeat(32)), "0123456789abcdef", "192.168.1.50"))
-        val a = auth(); val p = a.paired(); val n = "n".repeat(32)
-        assertEquals(p.phone.id to PhoneAuth.sign(PhoneAuth.proofKey(p.token), n, "10.0.0.2"), a.proof("zz,${p.phone.id}", n, "10.0.0.2"))
-        assertNull(a.proof("zz", n, "10.0.0.2")); assertNull(a.proof(p.phone.id, "short", "10.0.0.2")); assertNull(a.proof("", n, "10.0.0.2"))
+        assertEquals("5a4bdb539e7e8b70bdb75180217488aca850f35d407f0e1e322d02bd1334ac67", Proof.sign(Proof.key("ab".repeat(32)), "0123456789abcdef", "192.168.1.50"))
+        val a = auth(); val p = a.paired(); val n = "0123456789abcdef".repeat(2)
+        assertEquals(p.phone.id to Proof.sign(Proof.key(p.token), n, "10.0.0.2"), a.proof("zz,${p.phone.id}", n) { Proof.sign(it, n, "10.0.0.2") })
+        assertNull(a.proof("zz", n) { it }); assertNull(a.proof(p.phone.id, "short") { it }); assertNull(a.proof("", n) { it })
+    }
+
+    @Test fun aTokenUsedEncryptedIsWorthlessOnThePlainConnection() {
+        val a = auth(); val p = a.paired()
+        assertFalse(a.find(p.token)!!.secure)               // a phone app from before, or a browser
+        assertTrue(a.find(p.token, secure = true)!!.secure) // the app was updated
+        assertNull(a.find(p.token))
+        assertNotNull(a.find(p.token, secure = true))
+        val b = auth()                                      // also after a restart of the TV
+        assertNull(b.find(p.token)); assertNotNull(b.find(p.token, secure = true))
+        b.openScreen()
+        val q = b.pair(b.code()!!, "App", p.token, secure = true) as PhoneAuth.Result.Paired
+        assertEquals(1, b.phones().size); assertNull(b.find(q.token)); assertNull(b.find(p.token, secure = true))
+    }
+
+    @Test fun readsPhonesSavedByTheVersionBefore() {
+        val p = auth().paired()
+        saved = saved!!.substringBeforeLast('\t')           // it had six fields
+        assertEquals(p.phone.id, auth().find(p.token)!!.id)
     }
 }

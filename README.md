@@ -6,7 +6,7 @@ A Mi TV (MiTV-AXSO0, Android 9) turned into a lighter, phone-like TV: Xiaomi and
 |---|---|
 | TV | MiTV-AXSO0, codename `dangal`, Amlogic TXLX chip (32-bit ARM, `armeabi-v7a`), 1 GB RAM, 720p |
 | Android | 9, locked bootloader, no root |
-| TV address | `192.168.1.50` is an example; put your TV's in `tv-ip.txt` (ADB port 5555, phone remote port 8080) |
+| TV address | `192.168.1.50` is an example; put your TV's in `tv-ip.txt` (ADB port 5555, phone remote ports 8443 and 8080) |
 | PC tools | Android SDK at `%LOCALAPPDATA%\Android\Sdk`, Java from Android Studio |
 
 ## Quick start

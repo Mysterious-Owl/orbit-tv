@@ -1,4 +1,4 @@
-package dev.orbit.remote
+package dev.orbit.shared
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import dev.orbit.shared.Proof.toHex
 import org.json.JSONObject
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -18,11 +19,11 @@ import java.security.MessageDigest
 
 /**
  * Finds a newer version among the releases on GitHub and installs it when asked to. Android itself
- * refuses an update that is not signed with the same key as this app.
+ * refuses an update that is not signed with the same key as this app. Both apps use this file.
  */
 object Updates {
     private const val LATEST = "https://api.github.com/repos/Mysterious-Owl/orbit-tv/releases/latest"
-    private const val FILE = "OrbitRemote-" // how the name of the APK starts
+    private const val FILES = "https://github.com/Mysterious-Owl/orbit-tv/releases/download/"
     private const val DAY = 24 * 3_600_000L
     private const val MAX_BYTES = 100L shl 20
 
@@ -33,6 +34,9 @@ object Updates {
 
     /** Called on the main thread after every change. */
     var onChange: (() -> Unit)? = null
+
+    /** How the name of this app's APK starts. */
+    private fun file(context: Context) = if (context.packageName == "dev.orbit.remote") "OrbitRemote-" else "OrbitTV-"
 
     private fun prefs(context: Context) = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
@@ -74,7 +78,7 @@ object Updates {
         }
         val assets = release.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-            .firstOrNull { it.getString("name").run { startsWith(FILE) && endsWith(".apk") } }
+            .firstOrNull { it.getString("name").run { startsWith(file(app)) && endsWith(".apk") } }
         prefs(app).edit().putLong("checked", System.currentTimeMillis())
             .putString("version", if (apk == null) null else release.getString("tag_name").removePrefix("v"))
             .putString("url", apk?.getString("browser_download_url"))
@@ -83,7 +87,8 @@ object Updates {
     }
 
     private fun install(context: Context) = work(context, State.DOWNLOADING) { app ->
-        val url = prefs(app).getString("url", null) ?: throw IOException("No file")
+        val url = prefs(app).getString("url", null)?.takeIf { it.startsWith(FILES) } ?: throw IOException("No file")
+        val expected = prefs(app).getString("sha256", null)?.takeIf { it.length == 64 } ?: throw IOException("No checksum")
         val installer = app.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(app.packageName)
@@ -106,8 +111,7 @@ object Updates {
                     }
                     session.fsync(out)
                 }
-                val expected = prefs(app).getString("sha256", null)
-                if (expected?.length == 64 && expected != hash.digest().joinToString("") { "%02x".format(it) }) throw IOException("Damaged download")
+                if (expected != hash.digest().toHex()) throw IOException("Damaged download")
                 val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0 // Android adds the result to it
                 session.commit(PendingIntent.getBroadcast(app, id, Intent(app, UpdateReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or mutable).intentSender)
             }

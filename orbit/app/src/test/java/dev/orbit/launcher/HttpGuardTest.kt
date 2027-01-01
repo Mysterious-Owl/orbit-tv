@@ -59,4 +59,33 @@ class HttpGuardTest {
         assertEquals("a", k.get(a)); assertEquals("a", k.take(a)); assertNull(k.get(a)); assertEquals("b", k.get(b)); assertNull(k.get("x"))
         t += 100; assertNull(k.get(b))
     }
+
+    private fun head(vararg h: String) = read("POST / HTTP/1.1\r\n" + h.joinToString("") { "$it\r\n" } + "\r\n")!!
+
+    @Test fun bodyLength() {
+        assertEquals(0L, head().length); assertEquals(12L, head("Content-Length: 12").length)
+        for (bad in listOf("Content-Length: -1", "Content-Length: +5", "Content-Length: 1x", "Content-Length: 99999999999999999999", "Transfer-Encoding: chunked"))
+            assertNull(bad, head(bad).length)
+    }
+
+    @Test fun otherPagesAreTurnedAway() {
+        assertTrue(head("Host: 192.168.1.50:8080").sameOrigin)   // the phone app names no page
+        assertTrue(head("Host: 192.168.1.50:8080", "Origin: http://192.168.1.50:8080").sameOrigin)
+        for (bad in listOf("http://evil.example", "null", "http://192.168.1.50", "http://192.168.1.50:80800"))
+            assertFalse(bad, head("Host: 192.168.1.50:8080", "Origin: $bad").sameOrigin)
+    }
+
+    @Test fun namesThatPointAtTheTv() {
+        for (ok in listOf("192.168.1.50:8080", "10.0.0.2", "[fe80::1]:8080", "localhost:9000")) assertTrue(ok, head("Host: $ok").byAddress)
+        for (bad in listOf("evil.example:8080", "192.168.1.50.evil.example", "", "1.2.3.4@evil")) assertFalse(bad, head("Host: $bad").byAddress)
+    }
+
+    @Test fun aBodyEndsWhereItShould() {
+        val s = "hello next".byteInputStream()
+        assertEquals("hello", Body(s, 5).readBytes().decodeToString()); assertEquals(" next", s.readBytes().decodeToString())
+        val t = "hello next".byteInputStream()
+        assertTrue(Body(t, 5).skipRest()); assertEquals(" next", t.readBytes().decodeToString())
+        assertFalse(Body("hel".byteInputStream(), 5).skipRest())
+        assertFalse(Body("hel".byteInputStream(), 1 shl 20).skipRest())
+    }
 }

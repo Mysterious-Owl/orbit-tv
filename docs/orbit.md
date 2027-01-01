@@ -1,6 +1,6 @@
 # Orbit: home screen, browser, files and phone/laptop remote
 
-Orbit (`dev.orbit.launcher`, v1.1.0) was built from scratch for this TV in this project. The source is in [orbit/](../orbit/), so everything can be changed: name, colours, layout and features. It replaces the TV's home screen and contains:
+Orbit (`dev.orbit.launcher`, v1.2.0) was built from scratch for this TV in this project. The source is in [orbit/](../orbit/), so everything can be changed: name, colours, layout and features. It replaces the TV's home screen and contains:
 
 - the **home screen** (no ads or recommendations);
 - **Orbit Browser**, a light browser with an ad blocker;
@@ -8,7 +8,7 @@ Orbit (`dev.orbit.launcher`, v1.1.0) was built from scratch for this TV in this 
 - a **phone/laptop remote** web page;
 - the **Orbit Agent**, which lets Orbit act like a computer connected over ADB.
 
-APK size: ~480 KB. RAM: home ~20 MB; the browser only while open (~160–250 MB, freed when you leave it).
+APK size: ~610 KB, with the phone app inside. RAM: home ~20 MB; the browser only while open (~160–250 MB, freed when you leave it).
 
 ## Using it on the TV
 
@@ -20,7 +20,7 @@ APK size: ~480 KB. RAM: home ~20 MB; the browser only while open (~160–250 MB,
   - Hide this app
   - App info
   - Uninstall (store apps only)
-- **Back** does nothing on the home screen.
+- **Back** does nothing on the home screen. **Home** puts the highlight on the first favourite.
 
 ### Orbit Browser
 
@@ -83,7 +83,8 @@ One screen for everything stored on the TV. It replaces the two Gallery apps (`c
 |---|---|
 | 24-hour clock | On / off |
 | After power-on, show | **Orbit home** (default): Live TV opens first (Xiaomi firmware), then Orbit comes in front ~3 s later. Or **Live TV** |
-| Phone remote | Turns the web server on port 8080 on or off |
+| Phone remote | Turns the remote on or off (port 8443 for the phone app, 8080 for web browsers) |
+| Remote in web browsers | **On** (default): phones and laptops can use the remote in a browser, unencrypted. **Off**: only the Orbit Remote app, always encrypted. Scanning the code still works, to hand the pairing over to the app |
 | Arrow keys and typing | Accessibility service on/off (needed for typing, and for arrows when the Agent is off) |
 | Full control (the Orbit Agent) | Connected / Waiting / Not connected; select to connect (see below) |
 | Open links from the phone in | **Orbit Browser** (default, YouTube links too) or the matching app |
@@ -116,7 +117,7 @@ Android 9 doesn't let a normal app press keys in other apps, close apps, see wha
 
 ## Orbit Remote phone app (Android)
 
-A small Android app (`dev.orbit.remote`, 45 KB, Android 7+) that wraps the same remote page and adds what only an app can do. Source: [orbit/remote/](../orbit/remote/). APK: `OrbitRemote` on the [latest release](https://github.com/Mysterious-Owl/orbit-tv/releases/latest), next to `OrbitTV` for the TV.
+A small Android app (`dev.orbit.remote`, ~60 KB, Android 8+) that wraps the same remote page and adds what only an app can do. Source: [orbit/remote/](../orbit/remote/). APK: `OrbitRemote` on the [latest release](https://github.com/Mysterious-Owl/orbit-tv/releases/latest), next to `OrbitTV` for the TV.
 
 **Install on the phone:**
 - Easiest: open the remote page in the phone browser and open **System** → **Get the app** (shown on Android phones; right after a scan it is also offered at the top). The app is inside Orbit itself, built together with it; a file on the TV is never used.
@@ -138,7 +139,7 @@ A small Android app (`dev.orbit.remote`, 45 KB, Android 7+) that wraps the same 
 | Files tab | Upload uses the phone's file picker; "Download to this device" saves to the phone's Downloads |
 | **Share this phone's screen** | Screen tab → **Share** (tick **Sound** to send the phone's sound too). Android asks what to share: pick **Share entire screen**. The TV shows the phone full screen; turn the phone sideways for a full-width picture. Stop: **Stop** on the page, **Stop** in the notification, or Back on the TV remote. Needs Android 10+ for sound. Protected video (Netflix-type) and some banking apps show black |
 
-**Screen sharing and Wi-Fi.** The TV's Wi-Fi chip only does 2.4 GHz. Put the phone on the 5 GHz network (same router) and, if possible, the TV on a network cable. When the Wi-Fi is slow, the phone lowers the picture quality by itself, and the picture may freeze for a moment instead of falling behind. How it works: the phone encodes its screen as H.264 (up to 1280 px, 0.6 to 5 Mbps) and its sound as AAC, and sends both over one connection to the TV on port 8081. The connection opens only for a paired phone. Source: [ScreenShare.kt](../orbit/remote/src/main/java/dev/orbit/remote/ScreenShare.kt) (phone), [Cast.kt](../orbit/app/src/main/java/dev/orbit/launcher/Cast.kt) (TV).
+**Screen sharing and Wi-Fi.** The TV's Wi-Fi chip only does 2.4 GHz. Put the phone on the 5 GHz network (same router) and, if possible, the TV on a network cable. When the Wi-Fi is slow, the phone lowers the picture quality by itself, and the picture may freeze for a moment instead of falling behind. How it works: the phone encodes its screen as H.264 (up to 1280 px, 0.6 to 5 Mbps) and its sound as AAC, and sends both over one encrypted connection to the TV. It opens only for a paired phone. Source: [ScreenShare.kt](../orbit/remote/src/main/java/dev/orbit/remote/ScreenShare.kt) (phone), [Cast.kt](../orbit/app/src/main/java/dev/orbit/launcher/Cast.kt) (TV).
 
 If the TV doesn't answer, the app shows **Try again** / **Choose another TV**. If the phone was removed on the TV, the app asks for a new code. If the router gives the TV a new address, the app finds the TV again without asking (see [Security](#security)).
 
@@ -173,22 +174,27 @@ If the TV doesn't answer, the app shows **Try again** / **Choose another TV**. I
 
 ### Security
 
-- **Nothing on the Wi-Fi is encrypted.** The remote, file transfers and screen sharing use plain connections. Someone on your Wi-Fi with the right tools can read them, including a phone's token, and then use the remote as that phone. So use it only on a home Wi-Fi you trust, never on a guest or public network. If in doubt: Settings → Phone remote → **Remove all**, then pair again.
+- **The phone app is encrypted.** Keys, typed text, files, the TV picture and screen sharing go over TLS 1.2 or newer. The TV makes its own certificate; the app accepts that one and no other, and has no way back to an unencrypted connection. Once an app has used its token this way, the TV refuses the same token on the plain port.
+- **Web browsers are not encrypted.** Browsers don't accept a certificate the TV made itself, so the remote page at port 8080 uses plain HTTP. Someone on your Wi-Fi with the right tools can read that, including the browser's token, and then use the remote as that browser. If you only use the app: Settings → Phone remote → **Remote in web browsers** → off, and remove old browsers under Paired phones.
+- **Safest way to pair:** type the code in the Orbit Remote app. Scanning opens the page in a browser first, which is unencrypted for that moment. Even in the app, the very first pairing trusts the TV that answers at that address; someone who takes over the Wi-Fi in those seconds could step in between. Pair at home, not on a network you don't trust.
 - **Pairing code:** 6 digits, accepted only while the pairing screen is open on the TV. It is new every time, works once and lasts 5 minutes (then a new one shows). After 5 wrong tries the screen must be opened again.
 - **Paired phones:** each phone and browser gets its own long random token. The TV keeps only a hash of it. Wrong codes or tokens from others never lock out a paired phone. Remove one phone, or all, in Settings → Phone remote. A phone app that was opened from the browser page (**Open in the app**) is removed together with that browser.
-- **The phone checks the TV first:** before the phone app sends its token, the TV has to prove that it is the one the phone paired with (HMAC over a random number and the TV's address). This also finds the TV again after its address changed. The remote page in a browser can't do this check, so on a phone the app is the better choice.
+- **The phone checks the TV first:** with the secret from pairing, the TV vouches for its certificate (HMAC over a random number, the TV's address, port and certificate). Another device at the same address fails, and the app sends it nothing. This also finds the TV again after its address changed.
 - The token travels in a header, never in an address. Downloads use a link that works for that one file, for 10 minutes.
-- **Limits:** a connection without a valid token gets 5 s of silence and 15 s in total, at most 50 header lines (16 KB), and 12 at a time per device. Idle connections can't keep paired phones out.
+- **Limits:** a connection without a valid token gets 5 s of silence and 15 s in total, at most 50 header lines (16 KB), and 12 at a time per device. Idle connections can't keep paired phones out. Shared-screen packets have a maximum size per kind.
+- **Other web pages** can't use the remote: calls that name another page as their origin are refused, pairing works only through the TV's address (not a name that points at it), and the remote page may load nothing from elsewhere.
+- **Updates** are installed only from this project's GitHub releases, with a matching checksum, and Android accepts them only when signed with the same key. That key is `%USERPROFILE%\.android\debug.keystore` on the PC that builds Orbit: whoever has it can make updates, so keep it private and backed up.
 - File access is limited to `/storage` (TV storage and USB). Paths like `../` are refused.
 - Unexpected "Allow USB debugging?" popups and port 5555: see [Orbit Agent](#orbit-agent).
 
 ## How it works
 
-The TV app also announces itself on the Wi-Fi as `_orbit._tcp` (mDNS) on port 8080.
+The TV app also announces itself on the Wi-Fi as `_orbit._tcp` (mDNS) on port 8080. There the phone app asks who it is (`/api/ping`); everything else it does goes to port 8443 over HTTPS.
 
 ```
 orbit/remote/                      Orbit Remote phone app: ConnectActivity (find + pair), RemoteActivity (remote page),
-                                   ShareActivity (Send to TV), QuickRemote (notification), Tv.kt (address, token, HTTP), TvProof.kt (is this my TV?)
+                                   ShareActivity (Send to TV), QuickRemote (notification), Tv.kt (address, token, HTTPS), DownloadService (files from the TV)
+orbit/shared/src/                  Used by both apps: Proof.kt (is this my TV?), Pin.kt (accepts only its certificate), Updates.kt
 orbit/app/src/main/
 ├── AndroidManifest.xml            Activities, services, receivers, FileProvider, internal permission
 ├── assets/remote.html             The phone/laptop remote page (single file, no dependencies; also used by the phone app)
@@ -209,7 +215,9 @@ orbit/app/src/main/
 │   ├── Agent.kt                   ADB client to 127.0.0.1:5555 (RSA auth, shell streams)
 │   ├── TvSystem.kt                Running apps, Close/Clear RAM, storage, screenshot, key/tap
 │   ├── RemoteService.kt           Foreground service: web server, starts the Agent
-│   ├── RemoteServer.kt            Small HTTP server (plain sockets, 6 requests at a time)
+│   ├── HttpServer.kt              Small HTTP/HTTPS server (plain sockets, 6 requests at a time)
+│   ├── RemoteServer.kt            What the remote can do: the /api calls
+│   ├── TvCert.kt                  The TV's own key and certificate (unit tested)
 │   ├── PhoneAuth.kt               Pairing code, paired phones, tokens (no Android code, unit tested)
 │   ├── HttpGuard.kt               Limits on requests and idle connections (unit tested)
 │   ├── WebUrl.kt                  Which addresses the browser may load (unit tested)
@@ -228,12 +236,13 @@ Design choices for a 1 GB, 32-bit TV:
 
 ### Remote API
 
-All endpoints except `/`, `/api/ping`, `/api/pair` and `/api/app` need a paired phone's token in the header `X-Key`. Responses are JSON (`{"ok":true,...}` or `{"ok":false,"error":"..."}`) unless noted.
+All endpoints except `/`, `/api/ping`, `/api/pair` and `/api/app` need a paired phone's token in the header `X-Key`. Responses are JSON (`{"ok":true,...}` or `{"ok":false,"error":"..."}`) unless noted. The same calls work on `http://<TV>:8080` and `https://<TV>:8443`; a token that was used on 8443 once is refused on 8080.
 
 | Method | Path | Parameters / body | Does |
 |---|---|---|---|
 | GET | `/` | | The remote page |
-| GET | `/api/ping` | `n` (random text, 16–64) and `i` (the phone's ids), both optional | Health check; for a paired phone also the `proof` that this is its TV: `{"ok":true,"orbit":true,"auth":2,"name":"Orbit TV (MiTV-AXSO0)"}` |
+| GET | `/api/ping` | `n` (random hex digits, 16–64) and `i` (the phone's ids), both optional | Health check; also the encrypted port `tls` and the certificate's SHA-256 `cert`; for a paired phone also `vouch`, the proof that this is its TV and its certificate (`proof`: for older apps) |
+| POST | `/api/cast` | | Screen sharing: after the reply the connection carries packets, see [Cast.kt](../orbit/app/src/main/java/dev/orbit/launcher/Cast.kt). Port 8443 only |
 | POST | `/api/pair` | JSON body: `code`, `name` | Pairs while the code shows on the TV; returns the phone's `token` and `id` |
 | GET | `/api/app` | | The phone app (APK) |
 | POST | `/api/unpair` | | Unpairs the phone that asks |

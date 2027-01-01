@@ -13,7 +13,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import java.io.File
-import kotlin.concurrent.thread
+import java.util.concurrent.Executors
 
 /** Full-screen photo viewer. Left/Right = previous/next photo, Back = close. */
 class ViewerActivity : Activity() {
@@ -22,6 +22,8 @@ class ViewerActivity : Activity() {
     private var list: List<String> = emptyList()
     private var index = 0
     private var current: Bitmap? = null
+    private val decoder = Executors.newSingleThreadExecutor()   // one at a time: two big photos could fill the memory
+    @Volatile private var turn = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,10 +49,12 @@ class ViewerActivity : Activity() {
         caption.text = "${f.name}   ${index + 1} / ${list.size}"
         val w = resources.displayMetrics.widthPixels
         val h = resources.displayMetrics.heightPixels
-        thread {
+        val mine = ++turn
+        decoder.execute {
+            if (mine != turn) return@execute   // already on to the next photo
             val b = decode(f, w, h)
             runOnUiThread {
-                if (isDestroyed) { b?.recycle(); return@runOnUiThread }
+                if (isDestroyed || mine != turn) { b?.recycle(); return@runOnUiThread }
                 image.setImageBitmap(b)
                 current?.recycle()
                 current = b
@@ -89,6 +93,8 @@ class ViewerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        turn++
+        decoder.shutdown()
         image.setImageDrawable(null)
         current?.recycle()
         super.onDestroy()

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The TV is on the home network and speaks plain HTTP. -->
+<!-- Plain HTTP is used for one thing: asking an address on the home network whether a TV is there (TvApi.ping).
+     Everything else goes over HTTPS with the TV's own certificate. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

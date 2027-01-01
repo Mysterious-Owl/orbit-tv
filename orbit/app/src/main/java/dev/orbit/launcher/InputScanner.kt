@@ -32,7 +32,7 @@ class InputScanner(private val ctx: Context, private val host: FrameLayout) {
         if (running) return
         val tim = ctx.getSystemService(TvInputManager::class.java) ?: return
         ids = tim.tvInputList
-            .filter { it.isPassthroughInput && !it.isHidden(ctx) && SourceProbe.typeName(it.type) in setOf("hdmi", "av") }
+            .filter { it.isPassthroughInput && !it.isHidden(ctx) && InputKind.of(it.type) in setOf("hdmi", "av") }
             .map { it.id }
         if (ids.isEmpty()) return
 

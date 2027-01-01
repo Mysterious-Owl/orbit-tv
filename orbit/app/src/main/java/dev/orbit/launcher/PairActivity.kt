@@ -122,7 +122,8 @@ class PairActivity : Activity() {
         }
         title.text = getString(R.string.pair_title)
         line1.text = "Join the same Wi-Fi, then scan the code."
-        line2.text = "Or open ${url.substringAfter("://").substringBefore("/")} and type:"
+        // Typed in the app, the code is never sent unencrypted.
+        line2.text = "Or type it in the Orbit Remote app, or at ${url.substringAfter("://").substringBefore("/")}:"
         pin.text = spaced(code)
         pin.contentDescription = "Pairing code " + code.toList().joinToString(" ")
         qr.setImageBitmap(qrCode(url, px(248)))

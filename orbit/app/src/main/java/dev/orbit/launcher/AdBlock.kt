@@ -84,7 +84,7 @@ object AdBlock {
 
     fun blocked(uri: Uri): Boolean {
         var host = uri.host?.lowercase() ?: return false
-        if (host.endsWith("youtube.com") || host.endsWith("googlevideo.com")) {
+        if (WebUrl.isYouTube(host) || host.endsWith(".googlevideo.com")) {
             val p = uri.path ?: ""
             return YT_PATHS.any { p.startsWith(it) }
         }

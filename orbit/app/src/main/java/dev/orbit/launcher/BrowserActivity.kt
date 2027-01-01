@@ -375,10 +375,10 @@ class BrowserActivity : Activity() {
         customCallback = null
     }
 
-    private fun isYouTube(url: String) = Uri.parse(url).host?.endsWith("youtube.com") == true
+    private fun isYouTube(url: String) = WebUrl.isYouTube(Uri.parse(url).host)
     private fun isTvSite(url: String): Boolean {
         val u = Uri.parse(url)
-        return u.host?.endsWith("youtube.com") == true && (u.path ?: "").startsWith("/tv")
+        return WebUrl.isYouTube(u.host) && (u.path ?: "").startsWith("/tv")
     }
     private fun needsUaSwitch(url: String) = isTvSite(url) != uaIsTv
 
@@ -440,7 +440,7 @@ class BrowserActivity : Activity() {
         if (i >= 0) {
             list.removeAt(i); toast("Bookmark removed")
         } else {
-            list.add((web.title?.takeIf { it.isNotBlank() } ?: Uri.parse(u).host ?: u).take(60) to u)
+            list.add((web.title?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotBlank() } ?: Uri.parse(u).host ?: u).take(60) to u)
             toast("Bookmarked")
         }
         saveBookmarks(list)

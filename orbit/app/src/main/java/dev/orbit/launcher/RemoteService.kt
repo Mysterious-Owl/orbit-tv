@@ -27,7 +27,7 @@ class RemoteService : Service() {
             .build()
         startForeground(1, n)
 
-        server = RemoteServer(applicationContext, Prefs.PORT).also {
+        server = RemoteServer(applicationContext).also {
             try {
                 it.start()
             } catch (e: Exception) {
@@ -37,7 +37,6 @@ class RemoteService : Service() {
         // Connect the Orbit Agent (TV's own ADB). The first time this shows "Allow USB debugging?" on the TV.
         Agent.connectAsync(applicationContext, waitMs = 120_000)
         announce()
-        Cast.start(applicationContext)   // screen sharing from the Orbit Remote phone app (port 8081)
     }
 
     private var nsdListener: android.net.nsd.NsdManager.RegistrationListener? = null
@@ -68,7 +67,7 @@ class RemoteService : Service() {
         nsdListener?.let { try { getSystemService(android.net.nsd.NsdManager::class.java).unregisterService(it) } catch (_: Exception) {} }
         server?.stop()
         server = null
-        Cast.stop()
+        Cast.end()
         super.onDestroy()
     }
 

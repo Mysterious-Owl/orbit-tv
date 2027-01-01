@@ -1,5 +1,6 @@
 package dev.orbit.launcher
 
+import dev.orbit.shared.Updates
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -154,6 +155,8 @@ class SettingsActivity : Activity() {
             prefs.remoteEnabled = !prefs.remoteEnabled
             RemoteService.syncWithPrefs(this)
         }
+        switch("Remote in web browsers", { if (prefs.browsersAllowed) "Works on a laptop too, but is not encrypted" else "Only the Orbit Remote app, always encrypted" },
+            { prefs.browsersAllowed }) { prefs.browsersAllowed = !prefs.browsersAllowed }
         row("Pairing code", { "Works only while it shows on the screen" }, { "New code" }) {
             startActivity(Intent(this, PairActivity::class.java))
         }

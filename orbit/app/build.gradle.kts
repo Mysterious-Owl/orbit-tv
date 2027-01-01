@@ -12,8 +12,8 @@ android {
         // The TV runs Android 9 (API 28). Targeting 28 keeps simple file access
         // to the Download folder for files sent from the phone.
         targetSdk = 28
-        versionCode = 4
-        versionName = "1.1.0"
+        versionCode = 5
+        versionName = "1.2.0"
     }
 
     buildTypes {
@@ -24,6 +24,14 @@ android {
             // Personal sideloaded app: sign with the local debug key.
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+
+    // Code that both apps use: update check, certificate pinning.
+    sourceSets.getByName("main").kotlin.directories.add("../shared/src")
+
+    packaging {
+        // Kotlin's descriptions of itself, for a reflection library that isn't used here.
+        resources.excludes += setOf("kotlin/**", "DebugProbesKt.bin", "META-INF/*.version")
     }
 
     compileOptions {

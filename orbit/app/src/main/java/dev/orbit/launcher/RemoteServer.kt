@@ -8,203 +8,82 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
-import android.webkit.MimeTypeMap
 import android.widget.Toast
-import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedInputStream
+import dev.orbit.shared.Proof
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketTimeoutException
-import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Semaphore
-import java.util.concurrent.SynchronousQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
 
 /**
- * Tiny HTTP server for the phone remote page. Every /api call needs the token the phone got when it
+ * The phone remote: the page and everything it can do. Every /api call needs the token the phone got when it
  * paired (header X-Key), see [PhoneAuth]. Open to all: the page itself, ping, pair and the phone app.
  */
-class RemoteServer(private val ctx: Context, private val port: Int) {
+class RemoteServer(private val ctx: Context) : HttpServer() {
 
     private val main = Handler(Looper.getMainLooper())
-    // Threads only wait here; at most WORKERS requests of paired phones really work at the same time.
-    private val pool = ThreadPoolExecutor(0, 64, 20, TimeUnit.SECONDS, SynchronousQueue())
-    private val work = Semaphore(WORKERS)
-    private val lobby = Lobby<Socket>(40, 12, 15_000, SystemClock::elapsedRealtime) { try { it.close() } catch (_: IOException) {} }
     private val auth = Phones.auth(ctx)
     private val downloads = Tickets(SystemClock::elapsedRealtime, 10 * 60_000)
     private val iconCache = ConcurrentHashMap<String, ByteArray>()
     private val prefs = Prefs(ctx)
-    @Volatile private var socket: ServerSocket? = null
+    @Volatile private var cert = ""   // fingerprint, once the encrypted door is open
 
     fun start() {
-        val ss = ServerSocket()
-        ss.reuseAddress = true
-        ss.bind(InetSocketAddress(port))
-        ss.soTimeout = 1000   // to look for connections that took too long
-        socket = ss
-        thread(name = "orbit-http", isDaemon = true) {
-            while (!ss.isClosed) {
-                val s = try { ss.accept() } catch (e: SocketTimeoutException) { lobby.expire(); continue } catch (e: IOException) { break }
-                try {
-                    if (!lobby.enter(s, s.inetAddress?.hostAddress.orEmpty())) { s.close(); continue }
-                    pool.execute { handle(s) }
-                } catch (e: Exception) {   // no thread left, or already gone
-                    lobby.leave(s)
-                    try { s.close() } catch (_: IOException) {}
-                }
-            }
-        }
-    }
-
-    fun stop() {
-        try { socket?.close() } catch (_: IOException) {}
-        pool.shutdownNow()
-    }
-
-    // ---------------------------------------------------------------- HTTP plumbing
-
-    private class Request(
-        val method: String,
-        val path: String,
-        val query: Map<String, String>,
-        val headers: Map<String, String>,
-        val body: InputStream,
-        val length: Long,
-        val socket: Socket,
-    ) {
-        fun text(max: Int = 64 * 1024): String {
-            if (length > max) throw IllegalArgumentException("Text too long")
-            val buf = ByteArray(length.toInt())
-            var off = 0
-            while (off < buf.size) {
-                val n = body.read(buf, off, buf.size - off)
-                if (n < 0) break
-                off += n
-            }
-            return String(buf, 0, off, Charsets.UTF_8)
-        }
-    }
-
-    /** A reply; [file] is streamed from disk instead of [body] (downloads of big files). */
-    private class Response(val status: Int, val type: String, val body: ByteArray, val file: File? = null, val name: String? = file?.name)
-
-    private fun json(obj: Any, status: Int = 200) =
-        Response(status, "application/json; charset=utf-8", obj.toString().toByteArray())
-
-    private fun ok(done: Boolean = true) = json(JSONObject().put("ok", done))
-    private fun err(status: Int, msg: String) = json(JSONObject().put("ok", false).put("error", msg), status)
-
-    private fun handle(s: Socket) {
-        var working = false
-        try {
-            // Short until the phone has shown its token; the lobby also ends the whole wait after 15 s.
-            s.soTimeout = 5000
-            val input = BufferedInputStream(s.getInputStream())
-            val head = HttpHead.read(input) ?: return
-            val req = Request(
-                method = head.method,
-                path = head.target.substringBefore('?'),
-                query = parseQuery(head.target.substringAfter('?', "")),
-                headers = head.headers,
-                body = input,
-                length = head.headers["content-length"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0L,
-                socket = s,
-            )
-            val resp = try {
-                open(req) ?: run {
-                    val phone = caller(req)
-                    if (phone == null) refused(req)
-                    else {
-                        lobby.leave(s)
-                        s.soTimeout = 60_000
-                        working = work.tryAcquire(30, TimeUnit.SECONDS)
-                        if (working) route(req, phone) else err(503, "The TV is busy, try again")
-                    }
-                }
+        listen(Prefs.PORT, null)
+        // Uploads that were cut off by a power cut.
+        Files.receivedDir().listFiles { f -> f.name.startsWith(PART) && f.name.endsWith(".part") }?.forEach { it.delete() }
+        // Making the key takes a moment the first time.
+        thread(name = "orbit-tls", isDaemon = true) {
+            try {
+                val c = TvCert.load(File(ctx.filesDir, "tls"))
+                listen(Prefs.TLS_PORT, c.context())
+                cert = c.fingerprint
             } catch (e: Exception) {
-                Log.w(TAG, "Request failed: ${req.path}", e)
-                err(500, e.message ?: "Error")
+                Log.e(TAG, "No encrypted connections", e)
             }
-            val out = java.io.BufferedOutputStream(s.getOutputStream(), 64 * 1024)
-            val f = resp.file
-            val length = f?.length() ?: resp.body.size.toLong()
-            val disposition = if (resp.name != null)
-                "Content-Disposition: attachment; filename*=UTF-8''" + Uri.encode(resp.name) + "\r\n" else ""
-            val answer = "HTTP/1.1 ${resp.status} ${reason(resp.status)}\r\n" +
-                "Content-Type: ${resp.type}\r\n" +
-                "Content-Length: $length\r\n" + disposition +
-                "Cache-Control: no-store\r\n" +
-                "Referrer-Policy: no-referrer\r\n" +
-                "X-Content-Type-Options: nosniff\r\n" +
-                "X-Frame-Options: SAMEORIGIN\r\n" +
-                "Connection: close\r\n\r\n"
-            out.write(answer.toByteArray(Charsets.ISO_8859_1))
-            if (f != null) f.inputStream().use { it.copyTo(out, 64 * 1024) } else out.write(resp.body)
-            out.flush()
-        } catch (e: Exception) {
-            Log.i(TAG, "Connection ended: $e")
-        } finally {
-            if (working) work.release()
-            lobby.leave(s)
-            try { s.close() } catch (_: IOException) {}
         }
-    }
-
-    private fun parseQuery(q: String): Map<String, String> =
-        q.split('&').filter { it.isNotEmpty() }.associate {
-            val k = it.substringBefore('=')
-            val v = it.substringAfter('=', "")
-            URLDecoder.decode(k, "UTF-8") to URLDecoder.decode(v, "UTF-8")
-        }
-
-    private fun reason(code: Int) = when (code) {
-        200 -> "OK"; 400 -> "Bad Request"; 401 -> "Unauthorized"; 403 -> "Forbidden"; 404 -> "Not Found"
-        409 -> "Conflict"; 413 -> "Payload Too Large"; 426 -> "Upgrade Required"; 429 -> "Too Many Requests"
-        503 -> "Busy"
-        507 -> "Insufficient Storage"; else -> "Error"
     }
 
     // ---------------------------------------------------------------- routing
 
-    /** What works without being paired, or null. */
-    private fun open(req: Request): Response? = when (req.path) {
-        "/", "/index.html" -> Response(200, "text/html; charset=utf-8", ctx.assets.open("remote.html").use { it.readBytes() })
+    override fun open(req: Request): Response? = when (req.path) {
+        "/", "/index.html" -> page()
         "/api/ping" -> json(ping(req))   // lets the phone app recognise the TV while it searches the network
         "/api/pair" -> pair(req)
         "/api/app" -> phoneApp()
         else -> if (req.path.startsWith("/api/")) null else err(404, "Not found")
     }
 
-    /** The paired phone that sent this, or null. */
-    private fun caller(req: Request): PhoneAuth.Phone? {
+    /** The remote page, packed once: a quarter of the size on the Wi-Fi. */
+    private val packedPage by lazy {
+        ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { z -> ctx.assets.open("remote.html").use { it.copyTo(z) } } }.toByteArray()
+    }
+
+    /** The page may only load from and talk to the TV itself, and no other page may show it in a frame. */
+    private fun page() = Response(200, "text/html; charset=utf-8", packedPage, headers = "Content-Encoding: gzip\r\n" +
+        "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; " +
+        "connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'\r\n")
+
+    override fun caller(req: Request): PhoneAuth.Phone? {
         val ticket = req.query["t"]
         if (req.path == "/api/file" && ticket != null) {
             val id = downloads.get(ticket)?.substringBefore('|') ?: return null
             return auth.phones().firstOrNull { it.id == id }
         }
-        return auth.find(req.headers["x-key"])
+        return auth.find(req.headers["x-key"], req.secure)
     }
 
-    private fun refused(req: Request): Response = when {
+    override fun refused(req: Request): Response = when {
         req.headers["x-key"] != null || req.query["k"] == null ->
             err(401, "This phone is not paired with the TV. Open Phone on the TV's home screen to pair it.")
         // An old phone app asks this first and only looks at the status. "200" makes it open the page,
@@ -213,38 +92,40 @@ class RemoteServer(private val ctx: Context, private val port: Int) {
         else -> err(426, OLD_PHONE)
     }
 
-    private fun route(req: Request, phone: PhoneAuth.Phone): Response {
-        val isPost = req.method == "POST" || req.method == "PUT"
+    override fun route(req: Request, phone: PhoneAuth.Phone): Response {
+        if (!req.secure && !prefs.browsersAllowed && req.path !in WITHOUT_BROWSERS)
+            return err(403, "Web browsers can't control this TV (Orbit settings, Phone remote). Use the Orbit Remote app.")
+        if (req.path in CHANGES && !req.isPost) return err(400, "Use POST")
         return when (req.path) {
             "/api/info" -> info()
-            "/api/unpair" -> if (isPost) unpair(phone) else err(400, "Use POST")
-            "/api/handoff" -> if (isPost) handoff(phone) else err(400, "Use POST")
-            "/api/ticket" -> if (isPost) downloadTicket(phone, req.query["path"].orEmpty()) else err(400, "Use POST")
-            "/api/debug/sources" -> json(SourceProbe.probe(ctx).put("ok", true))
+            "/api/unpair" -> unpair(phone)
+            "/api/handoff" -> handoff(phone)
+            "/api/ticket" -> downloadTicket(phone, req.query["path"].orEmpty())
+            "/api/cast" -> cast(req, phone)
             "/api/sources" -> sources()
-            "/api/source" -> if (isPost) openSource(req.query["id"].orEmpty()) else err(400, "Use POST")
+            "/api/source" -> openSource(req.query["id"].orEmpty())
             "/api/apps" -> apps()
             "/api/icon" -> icon(req.query["pkg"] ?: return err(400, "pkg missing"))
-            "/api/launch" -> if (isPost) launch(req.query["pkg"].orEmpty()) else err(400, "Use POST")
-            "/api/key" -> if (isPost) key(req.query["key"].orEmpty()) else err(400, "Use POST")
-            "/api/text" -> if (isPost) text(req.text(), req.query["mode"] == "append", req.query["enter"] == "1") else err(400, "Use POST")
-            "/api/url" -> if (isPost) openUrl(req.text().trim()) else err(400, "Use POST")
-            "/api/upload" -> if (isPost) upload(req) else err(400, "Use POST")
-            "/api/browser" -> if (isPost) browser(req) else err(400, "Use POST")
-            "/api/agent" -> agent(isPost)
+            "/api/launch" -> launch(req.query["pkg"].orEmpty())
+            "/api/key" -> key(req.query["key"].orEmpty())
+            "/api/text" -> text(req.text(), req.query["mode"] == "append", req.query["enter"] == "1")
+            "/api/url" -> openUrl(req.text().trim())
+            "/api/upload" -> upload(req)
+            "/api/browser" -> browser(req)
+            "/api/agent" -> agent(req.isPost)
             "/api/running" -> json(TvSystem.runningApps(ctx))
-            "/api/close" -> if (isPost) json(TvSystem.closeApp(ctx, req.query["pkg"].orEmpty())) else err(400, "Use POST")
-            "/api/clearram" -> if (isPost) json(TvSystem.clearRam(ctx)) else err(400, "Use POST")
+            "/api/close" -> json(TvSystem.closeApp(ctx, req.query["pkg"].orEmpty()))
+            "/api/clearram" -> json(TvSystem.clearRam(ctx))
             "/api/storage" -> json(TvSystem.storage(ctx))
             "/api/files" -> files(req.query["path"].orEmpty())
             "/api/file" -> download(req.query["t"]?.let { downloads.get(it)?.substringAfter('|') } ?: req.query["path"].orEmpty())
             "/api/thumb" -> thumb(req.query["path"].orEmpty())
-            "/api/delete" -> if (isPost) delete(req.query["path"].orEmpty()) else err(400, "Use POST")
-            "/api/openfile" -> if (isPost) openOnTv(req.query["path"].orEmpty()) else err(400, "Use POST")
+            "/api/delete" -> delete(req.query["path"].orEmpty())
+            "/api/openfile" -> openOnTv(req.query["path"].orEmpty())
             "/api/screen" -> screen(req.query["w"]?.toIntOrNull() ?: 640, req.query["q"]?.toIntOrNull() ?: 60)
-            "/api/tap" -> if (isPost) tap(req) else err(400, "Use POST")
-            "/api/play" -> if (isPost) play(req) else err(400, "Use POST")
-            "/api/player" -> if (isPost) {
+            "/api/tap" -> tap(req)
+            "/api/play" -> play(req)
+            "/api/player" -> if (req.isPost) {
                 if (Player.command(req.query["cmd"].orEmpty(), req.query["value"])) json(Player.status().put("ok", true))
                 else err(409, "The player is not open on the TV")
             } else json(Player.status().put("ok", true))
@@ -255,24 +136,30 @@ class RemoteServer(private val ctx: Context, private val port: Int) {
     // ---------------------------------------------------------------- actions
 
     /**
-     * With a random number (n) and the phone's ids (i), also proves that this TV is paired with that phone.
-     * The phone checks it before it sends its token. "auth" 2 = every phone has its own token.
+     * With a random number (n) and the phone's ids (i), also proves that this TV is paired with that phone and
+     * vouches for the certificate ([Proof.signTls]). The phone checks it before it sends its token.
+     * "auth" 3 = encrypted connections; 2 = every phone has its own token.
      */
-    private fun ping(req: Request) =
-        JSONObject().put("ok", true).put("orbit", true).put("auth", 2).put("name", "Orbit TV (${Build.MODEL})").apply {
-            val address = req.socket.localAddress?.hostAddress.orEmpty().substringBefore('%').removePrefix("::ffff:")
-            auth.proof(req.query["i"].orEmpty(), req.query["n"].orEmpty(), address)?.let { (id, proof) ->
-                put("id", id).put("proof", proof)
-            }
-        }
+    private fun ping(req: Request): JSONObject {
+        val o = JSONObject().put("ok", true).put("orbit", true).put("name", "Orbit TV (${Build.MODEL})")
+        val fp = cert
+        o.put("auth", if (fp.isEmpty()) 2 else 3)
+        if (fp.isNotEmpty()) o.put("tls", Prefs.TLS_PORT).put("cert", fp)
+        val ids = req.query["i"].orEmpty()
+        val n = req.query["n"].orEmpty()
+        auth.proof(ids, n) { Proof.sign(it, n, req.address) }?.let { (id, proof) -> o.put("id", id).put("proof", proof) }
+        if (fp.isNotEmpty()) auth.proof(ids, n) { Proof.signTls(it, n, req.address, Prefs.TLS_PORT, fp) }?.let { o.put("vouch", it.second) }
+        return o
+    }
 
     /** Body: {"code":"482916","name":"Galaxy S25"}. Gives the phone its own token. */
     private fun pair(req: Request): Response {
         // JSON only: a web page the user happens to visit can't send that here without asking the TV first.
         if (req.method != "POST" || req.headers["content-type"]?.startsWith("application/json") != true) return err(400, "Use POST with JSON")
+        if (!req.byAddress) return err(403, "Open this page with the TV's address, as shown on the TV")
         val j = try { JSONObject(req.text(1024)) } catch (e: Exception) { return err(400, "Bad request") }
         val code = j.optString("code").filter { it.isLetterOrDigit() }
-        return when (val r = auth.pair(code, j.optString("name"), req.headers["x-key"])) {
+        return when (val r = auth.pair(code, j.optString("name"), req.headers["x-key"], req.secure)) {
             is PhoneAuth.Result.Paired -> {
                 Pairing.lastAt = SystemClock.elapsedRealtime()
                 json(JSONObject().put("ok", true).put("id", r.phone.id).put("token", r.token))
@@ -417,15 +304,12 @@ class RemoteServer(private val ctx: Context, private val port: Int) {
 
     private fun openUrl(raw: String): Response {
         if (raw.isEmpty()) return err(400, "Empty link")
+        val url = BrowserLink.fixUrl(raw)
+        // Web pages only. Other kinds of links could start things in any app on the TV.
+        if (!WebUrl.ok(url)) return err(400, "Only web links can be opened")
         if (prefs.linksInBrowser) {
-            BrowserLink.open(ctx, BrowserLink.fixUrl(raw))
+            BrowserLink.open(ctx, url)
             return ok()
-        }
-        val url = when {
-            raw.contains("://") -> raw
-            raw.contains(' ') || !raw.contains('.') ->
-                "https://www.google.com/search?q=" + Uri.encode(raw)
-            else -> "https://$raw"
         }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         return try {
@@ -444,11 +328,7 @@ class RemoteServer(private val ctx: Context, private val port: Int) {
         if (!Agent.connected) return false
         if (keyBusy) return true
         keyBusy = true
-        val t = SystemClock.elapsedRealtime()
-        try { return TvSystem.key(ctx, k) } finally {
-            keyBusy = false
-            android.util.Log.i("OrbitKey", "$k took ${SystemClock.elapsedRealtime() - t} ms")
-        }
+        try { return TvSystem.key(ctx, k) } finally { keyBusy = false }
     }
 
     private fun agent(connect: Boolean): Response {
@@ -537,62 +417,50 @@ class RemoteServer(private val ctx: Context, private val port: Int) {
         if (!BrowserLink.visible) return err(409, "Orbit Browser is not open on the TV")
         if (cmd !in setOf("move", "click", "scroll", "forward", "reload", "start", "close", "focusurl")) return err(400, "Unknown command")
         BrowserLink.send(ctx, cmd) {
-            putExtra("dx", req.query["dx"]?.toFloatOrNull() ?: 0f)
-            putExtra("dy", req.query["dy"]?.toFloatOrNull() ?: 0f)
+            putExtra("dx", distance(req.query["dx"]))
+            putExtra("dy", distance(req.query["dy"]))
         }
         return ok()
     }
+
+    private fun distance(s: String?) = s?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(-10_000f, 10_000f) ?: 0f
+
+    /** Screen sharing: from here on the connection carries the phone's picture, see [Cast]. */
+    private fun cast(req: Request, phone: PhoneAuth.Phone): Response =
+        if (!req.secure) err(403, "Update the Orbit Remote app to share the screen")
+        else Response(200, "application/octet-stream", ByteArray(0), takeOver = { Cast.show(ctx, it, phone.name.removeSuffix(" (app)")) })
 
     private fun upload(req: Request): Response {
         val target = req.query["dir"]?.takeIf { it.isNotBlank() }
         val dir = if (target != null) Files.resolve(target)?.takeIf { it.isDirectory } ?: return err(400, "Not allowed")
         else Files.receivedDir()
         if (!dir.canWrite()) return err(500, "Orbit has no storage permission on the TV")
-        if (req.length <= 0) return err(400, "Empty file")
-        if (req.length > dir.usableSpace - 100L * 1024 * 1024) return err(507, "Not enough free space on the TV")
+        if (req.body.length <= 0) return err(400, "Empty file")
+        if (req.body.length > dir.usableSpace - 100L * 1024 * 1024) return err(507, "Not enough free space on the TV")
 
         val safe = (req.query["name"] ?: "file").replace(Regex("[^A-Za-z0-9._ ()-]"), "_").take(120)
             .ifBlank { "file" }
-        var f = File(dir, safe)
-        var n = 1
-        while (f.exists()) {
-            f = File(dir, "${safe.substringBeforeLast('.')} ($n)" +
-                (if (safe.contains('.')) "." + safe.substringAfterLast('.') else ""))
-            n++
-        }
-
-        var copied = 0L
-        FileOutputStream(f).use { out ->
-            val buf = ByteArray(64 * 1024)
-            while (copied < req.length) {
-                val r = req.body.read(buf, 0, minOf(buf.size.toLong(), req.length - copied).toInt())
-                if (r < 0) break
-                out.write(buf, 0, r)
-                copied += r
-            }
-        }
-        if (copied < req.length) {
-            f.delete()
-            return err(400, "Upload interrupted")
+        // Written under another name first, so a broken transfer never leaves half a file behind that looks whole.
+        val part = File.createTempFile(PART, ".part", dir)
+        val f: File
+        try {
+            if (part.outputStream().use { req.body.copyTo(it, 64 * 1024) } < req.body.length) return err(400, "Upload interrupted")
+            f = synchronized(this) { freeName(dir, safe).also { if (!part.renameTo(it)) return err(500, "Can't save the file on the TV") } }
+        } finally {
+            part.delete()
         }
         toast("Received ${f.name}")
-        if (req.query["open"] == "1" && !Files.open(ctx, f, f.parentFile?.listFiles()?.sortedBy { it.name.lowercase() } ?: emptyList())) openFile(f)
+        if (req.query["open"] == "1" && !Files.open(ctx, f, f.parentFile?.listFiles()?.sortedBy { it.name.lowercase() } ?: emptyList()))
+            toast("Saved to ${dir.name} (no app on the TV opens .${f.extension} files)")
         return json(JSONObject().put("ok", true).put("name", f.name))
     }
 
-    private fun openFile(f: File) {
-        val ext = f.extension.lowercase()
-        val mime = if (ext == "apk") "application/vnd.android.package-archive"
-        else MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        try {
-            start(intent)
-        } catch (e: ActivityNotFoundException) {
-            toast("Saved to Downloads/Orbit (no app on the TV opens .$ext files)")
-        }
+    /** "film.mp4", or "film (1).mp4" when that is taken. */
+    private fun freeName(dir: File, name: String): File {
+        var f = File(dir, name)
+        var n = 1
+        while (f.exists()) f = File(dir, "${name.substringBeforeLast('.')} (${n++})" + if ('.' in name) "." + name.substringAfterLast('.') else "")
+        return f
     }
 
     // ---------------------------------------------------------------- helpers
@@ -601,15 +469,17 @@ class RemoteServer(private val ctx: Context, private val port: Int) {
 
     private fun toast(msg: String) = main.post { Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() }
 
-    private fun isInstalled(pkg: String) = try {
-        ctx.packageManager.getPackageInfo(pkg, 0); true
-    } catch (e: PackageManager.NameNotFoundException) {
-        false
-    }
-
     companion object {
         private const val TAG = "OrbitServer"
-        private const val WORKERS = 6
+        /** What a browser may still do when browsers are turned off: pass the pairing on to the app, or end it. */
+        private val WITHOUT_BROWSERS = setOf("/api/info", "/api/handoff", "/api/unpair")
+        /** Calls that do something. Only with POST, which a link or a picture on some page can't send. */
+        private val CHANGES = setOf(
+            "/api/unpair", "/api/handoff", "/api/ticket", "/api/source", "/api/launch", "/api/key",
+            "/api/text", "/api/url", "/api/upload", "/api/browser", "/api/close", "/api/clearram",
+            "/api/delete", "/api/openfile", "/api/tap", "/api/play", "/api/cast",
+        )
+        private const val PART = ".orbit-"
         const val PHONE_APP = "OrbitRemote.apk"
         /** For pages and phone apps from before every phone had its own token. They show this text as it is. */
         const val OLD_PHONE = "Orbit on the TV was updated. Update the Orbit Remote app (or reload this page), then pair once more."

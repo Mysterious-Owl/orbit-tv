@@ -1,6 +1,6 @@
 # TODO: Xiaomi TV / Orbit
 
-Status as of 20 Dec 2026. `[x]` done, `[ ]` to do, `[?]` needs a decision or a check.
+Status as of 1 Jan 2027. `[x]` done, `[ ]` to do, `[?]` needs a decision or a check.
 
 ## Done
 
@@ -30,7 +30,8 @@ Status as of 20 Dec 2026. `[x]` done, `[ ]` to do, `[?]` needs a decision or a c
 - [x] YouTube ads checked (21 Dec): no video ads in 4 videos. Fixed: YouTube TV loads its data with `xhr.responseType='json'`, which skipped the script, so the home page showed a "Sponsored" banner; now removed (log: `adb logcat -s OrbitYT`)
 - [x] Laptop-style arrow cursor
 - [x] Home: **YouTube** tile = YouTube TV layout in Orbit Browser (ad-free), in favourites where the app was; the real app is now **YouTube app**, last in favourites (installed 21 Dec, not yet looked at on screen)
-- [ ] Check typing into a page with the TV's own keyboard (on-screen keyboard Enter must not click)
+- [x] Typing into a page with the TV's own keyboard checked (1 Jan): Enter submits and does not click
+- [x] Plain `http://` pages open too (1 Jan), e.g. router settings. Typed addresses still try `https` first
 
 ## 2. Orbit Files (replaces both Gallery apps)
 
@@ -38,7 +39,7 @@ Status as of 20 Dec 2026. `[x]` done, `[ ]` to do, `[?]` needs a decision or a c
 - [x] Photo viewer, video/music player, APK install, open other files
 - [x] Delete with confirmation; Received newest first with size/date
 - [x] Gallery apps hidden from All apps (can be shown again in Settings)
-- [ ] Try it on the TV with the remote (built and installed, not yet used on screen: the TV was in use)
+- [x] Tried on the TV with the remote (1 Jan). Fixed: Files did not open from the home screen at all, and opening a folder moved the highlight to the sidebar
 
 ## 3. Remote additions
 
@@ -65,7 +66,7 @@ Status as of 20 Dec 2026. `[x]` done, `[ ]` to do, `[?]` needs a decision or a c
 - [x] TV input services (`com.droidlogic.*`) protected from Close / Clear RAM
 - [x] Key delay measured: `input keyevent` takes **1.4-1.9 s** per key on this TV
 - [x] Faster keys built and installed: arrows/OK/Back/Home/Menu/media keys are written straight into the TV's remote receiver (`/dev/input/event0`, codes from its key layout); others still use `input keyevent`. `sendevent` test: key arrives normally. Each press is logged (`adb logcat -s OrbitKey`)
-- [ ] Try the faster keys from the phone remote in the YouTube app and read the OrbitKey times; then test Clear RAM there
+- [x] Faster keys in the YouTube app checked (1 Jan): 67-94 ms per key. Clear RAM there freed ~80 MB and left YouTube open
 
 ## 6. Orbit Remote phone app
 
@@ -83,6 +84,14 @@ Status as of 20 Dec 2026. `[x]` done, `[ ]` to do, `[?]` needs a decision or a c
 - [x] Copes with slow Wi-Fi: drops frames and lowers quality when the link backs up, raises it again when clear. Smoother with the phone on 5 GHz
 - [ ] Check the picture and sound on the TV during a longer share (adb screenshots can't capture the video layer)
 - [ ] **Laptop → TV: parked** (21 Dec). Plan: browser screen capture needs HTTPS or a Chrome flag, then WebRTC to a TV receiver
+
+## 8. Security, speed and size (1.2.0, 1 Jan 2027)
+
+- [x] Phone app encrypted with the TV's own certificate; paired phones moved over without a new code
+- [x] Setting to turn the unencrypted browser remote off
+- [x] Checked on the TV and the S25: remote, apps, screen view, files, upload, download, volume keys, forget + pair again
+- [ ] Share the phone's screen once from the new app (the TV side was tested from the PC; the phone asks for your permission)
+- [ ] Left open: **ADB port 5555** is open to the Wi-Fi while the Agent is used (see docs/orbit.md, Orbit Agent)
 
 ## Open questions / checks
 

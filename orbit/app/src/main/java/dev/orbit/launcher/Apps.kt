@@ -92,7 +92,9 @@ object Apps {
     fun launchIntent(app: AppEntry): Intent =
         Intent(Intent.ACTION_MAIN)
             .setComponent(ComponentName(app.owner, app.activity))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // Not for Orbit's own screens: Files opens in the home screen's task, and resetting that one closes it again.
+            .also { if (!isOwn(app.pkg)) it.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED) }
             .also { if (app.pkg == YT_ID) it.data = android.net.Uri.parse(YT_URL) }
 
     /** Launch by package name (used by the phone remote). */
@@ -168,6 +170,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("remoteEnabled", true)
         set(v) = sp.edit().putBoolean("remoteEnabled", v).apply()
 
+    /** Web browsers may be a remote too. Their connection is not encrypted. */
+    var browsersAllowed: Boolean
+        get() = sp.getBoolean("browsersAllowed", true)
+        set(v) = sp.edit().putBoolean("browsersAllowed", v).apply()
+
     /** The paired phones, as [PhoneAuth] writes them (names and hashes, no tokens). */
     var phones: String?
         get() = sp.getString("phones", null)
@@ -183,7 +190,8 @@ class Prefs(ctx: Context) {
         )
         private val OLD_BROWSERS = setOf("org.mozilla.firefox", "org.mozilla.fennec_fdroid")
         private val GALLERIES = setOf("com.mitv.gallery", "com.android.gallery3d")
-        const val PORT = 8080
+        const val PORT = 8080       // plain: web browsers, and finding the TV
+        const val TLS_PORT = 8443   // encrypted: the phone app
     }
 }
 

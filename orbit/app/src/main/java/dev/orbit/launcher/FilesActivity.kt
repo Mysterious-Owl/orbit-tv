@@ -114,7 +114,7 @@ class FilesActivity : Activity() {
                 setPadding((14 * dp).toInt(), (11 * dp).toInt(), (10 * dp).toInt(), (11 * dp).toInt())
                 isFocusable = true
                 isClickable = true
-                setOnClickListener { show(s); grid.post { grid.getChildAt(0)?.requestFocus() } }
+                setOnClickListener { show(s, grab = true) }
                 setOnFocusChangeListener { _, f -> if (f && current != s) show(s) }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = (6 * dp).toInt()
@@ -122,7 +122,8 @@ class FilesActivity : Activity() {
         }
     }
 
-    private fun show(s: Section, dir: File? = null) {
+    /** [grab]: highlight a file once the list is there: [on], or else the first one. */
+    private fun show(s: Section, dir: File? = null, grab: Boolean = false, on: File? = null) {
         current = s
         folder = dir
         title.text = when {
@@ -135,7 +136,11 @@ class FilesActivity : Activity() {
             val items = if (dir != null) Files.list(dir) else s.load()
             main.post {
                 if (loadToken !== token) return@post
+                // The highlighted tile goes away with the old list. Without this the highlight would
+                // land on the first section in the sidebar, which would open that section.
+                if (grab) sidebar.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 adapter.items = items
+                if (grab) focusItem(s, items.indexOfFirst { it.file == on }.coerceAtLeast(0))
                 empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
                 empty.text = if (s.label.contains("Received") && dir == null)
                     "Nothing yet. Send files from your phone: Orbit remote > Send." else "Empty"
@@ -145,6 +150,15 @@ class FilesActivity : Activity() {
 
     private var loadToken: Any? = null
 
+    private fun focusItem(s: Section, index: Int) {
+        grid.scrollToPosition(index)
+        grid.postOnAnimation { grid.post {   // after the new tiles are laid out
+            sidebar.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            val tile = grid.findViewHolderForAdapterPosition(index)?.itemView
+            (tile ?: sidebar.getChildAt(sections.indexOf(s).coerceAtLeast(0)))?.requestFocus()
+        } }
+    }
+
     @Deprecated("Back walks up folders first")
     override fun onBackPressed() {
         val s = current
@@ -152,8 +166,8 @@ class FilesActivity : Activity() {
         if (s != null && f != null) {
             val parent = f.parentFile
             if (s.root != null && parent != null && f != s.root && f.path.startsWith(s.root.path)) {
-                if (parent.path == s.root.path) show(s) else show(s, parent)
-            } else show(s)
+                if (parent.path == s.root.path) show(s, grab = true, on = f) else show(s, parent, grab = true, on = f)
+            } else show(s, grab = true)
             return
         }
         if (grid.hasFocus()) { sidebar.getChildAt(sections.indexOf(s).coerceAtLeast(0))?.requestFocus(); return }
@@ -162,8 +176,7 @@ class FilesActivity : Activity() {
 
     private fun open(item: FileItem) {
         if (item.isDir) {
-            show(current!!, item.file)
-            grid.post { grid.getChildAt(0)?.requestFocus() }
+            show(current!!, item.file, grab = true)
             return
         }
         if (!Files.open(this, item.file, adapter.items.map { it.file })) {
@@ -190,7 +203,9 @@ class FilesActivity : Activity() {
             .setPositiveButton("Delete") { _, _ ->
                 val ok = if (item.isDir) item.file.deleteRecursively() else item.file.delete()
                 Toast.makeText(this, if (ok) "Deleted" else "Can't delete (USB drives are read-only for apps)", Toast.LENGTH_SHORT).show()
-                current?.let { show(it, folder) }
+                val i = adapter.items.indexOf(item)
+                val next = if (ok) adapter.items.getOrNull(i + 1) ?: adapter.items.getOrNull(i - 1) else item
+                current?.let { show(it, folder, grab = true, on = next?.file) }
             }
             .setNegativeButton("Cancel", null)
             .show()

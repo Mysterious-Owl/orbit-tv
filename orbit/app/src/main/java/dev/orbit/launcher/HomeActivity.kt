@@ -32,7 +32,11 @@ class HomeActivity : Activity() {
     private var liveSources: List<Source> = emptyList()
 
     private val timeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = updateClock()
+        override fun onReceive(c: Context, i: Intent) {
+            if (!hasWindowFocus()) return
+            updateClock()
+            refreshSources(announce = true)   // once a minute, in case a USB drive came without a word
+        }
     }
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = reloadApps()
@@ -46,12 +50,6 @@ class HomeActivity : Activity() {
         override fun onInputRemoved(inputId: String) = refreshSources()
     }
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val poll = object : Runnable {
-        override fun run() {
-            refreshSources(announce = true)
-            handler.postDelayed(this, 5000)
-        }
-    }
     private var liveIds: Set<String>? = null
     private lateinit var scanner: InputScanner
 
@@ -126,11 +124,35 @@ class HomeActivity : Activity() {
         reloadApps()
     }
 
+    /** The Home button was pressed: start at the first favourite again. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        startAtFirst = true
+        if (hasWindowFocus()) focusFirst()
+    }
+
+    private var startAtFirst = true
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && (startAtFirst || currentFocus == null)) focusFirst()
+    }
+
+    /** Without this Android picks the first button in the top bar (Inputs), or nothing at all. */
+    private fun focusFirst() {
+        startAtFirst = false
+        val row = findViewById<RecyclerView>(R.id.favourites)
+        row.scrollToPosition(0)
+        row.postOnAnimation { row.post {   // after the tiles are laid out
+            row.findViewHolderForAdapterPosition(0)?.itemView?.requestFocusFromTouch()
+        } }
+    }
+
     override fun onResume() {
         super.onResume()
         updateClock()
         applyLists()   // picks up hide/unhide done in Settings (no icon reload)
-        handler.post(poll)
+        refreshSources(announce = true)   // afterwards the receivers above say when something changes
         val since = android.os.SystemClock.elapsedRealtime() - InputDetect.lastScan
         if (InputDetect.lastScan == 0L || since > InputScanner.AUTO_INTERVAL_MS) {
             // Give the screen a moment to settle, then check inputs quietly.
@@ -141,7 +163,6 @@ class HomeActivity : Activity() {
     private val autoScan = Runnable { scanner.scan { refreshSources(announce = true) } }
 
     override fun onPause() {
-        handler.removeCallbacks(poll)
         handler.removeCallbacks(autoScan)
         scanner.cancel()
         super.onPause()

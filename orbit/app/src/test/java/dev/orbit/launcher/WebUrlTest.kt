@@ -23,4 +23,9 @@ class WebUrlTest {
         assertNull(WebUrl.fallback(true, "file:///data/x"))
         assertNull(WebUrl.fallback(true, null))
     }
+
+    @Test fun youTubeOnly() {
+        for (ok in listOf("youtube.com", "www.youtube.com", "M.YouTube.com")) assertTrue(ok, WebUrl.isYouTube(ok))
+        for (bad in listOf(null, "", "notyoutube.com", "youtube.com.evil.example")) assertFalse(WebUrl.isYouTube(bad))
+    }
 }

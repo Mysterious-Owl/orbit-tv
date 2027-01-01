@@ -125,16 +125,7 @@ class ShareActivity : Activity() {
             for ((n, uri) in uris.withIndex()) {
                 val (name, knownSize) = info(uri)
                 runOnUiThread { label.text = "Sending ${n + 1}/${uris.size}: $name"; bar.progress = 0 }
-                val open = opens(uris)
-                // The TV needs the size up front; copy to a temporary file when the app sharing doesn't say.
-                val tmp: File? = if (knownSize > 0) null else File(cacheDir, "share.tmp").also { f ->
-                    contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }
-                }
-                val size = tmp?.length() ?: knownSize
-                val input = if (tmp != null) tmp.inputStream() else contentResolver.openInputStream(uri)
-                if (input == null) { error = "Can't read $name"; continue }
-                error = input.use { TvApi.upload(this, name, size, open, it) { p -> runOnUiThread { bar.progress = p } } } ?: error
-                tmp?.delete()
+                error = try { sendFile(uri, name, knownSize, opens(uris)) } catch (_: Exception) { "Can't read $name" } ?: error
             }
             runOnUiThread {
                 Toast.makeText(this, error ?: if (uris.size == 1) "Sent to the TV" else "${uris.size} files sent to the TV",
@@ -142,6 +133,19 @@ class ShareActivity : Activity() {
                 finish()
             }
         }.start()
+    }
+
+    /** Returns the error text or null. */
+    private fun sendFile(uri: Uri, name: String, knownSize: Long, open: Boolean): String? {
+        var tmp: File? = null
+        try {
+            // The TV needs the size up front; copy to a temporary file when the app sharing doesn't say.
+            if (knownSize <= 0) tmp = File.createTempFile("share", null, cacheDir).also { f ->
+                contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }
+            }
+            val input = tmp?.inputStream() ?: contentResolver.openInputStream(uri) ?: return "Can't read $name"
+            return input.use { TvApi.upload(this, name, tmp?.length() ?: knownSize, open, it) { p -> runOnUiThread { bar.progress = p } } }
+        } finally { tmp?.delete() }
     }
 
     private fun info(uri: Uri): Pair<String, Long> {
@@ -155,6 +159,6 @@ class ShareActivity : Activity() {
                 }
             }
         } catch (_: Exception) {}
-        return name to size
+        return name.take(200) to size
     }
 }

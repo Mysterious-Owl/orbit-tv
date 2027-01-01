@@ -1,9 +1,8 @@
 package dev.orbit.launcher
 
-import java.security.MessageDigest
+import dev.orbit.shared.Proof
+import dev.orbit.shared.Proof.toHex
 import java.security.SecureRandom
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * Who may use the phone remote. No Android code in here, so it is tested on the PC.
@@ -11,6 +10,7 @@ import javax.crypto.spec.SecretKeySpec
  *  - The 6-digit code works only while the pairing screen is open on the TV. It is new every time,
  *    lasts [CODE_MS], works once, and [MAX_WRONG] wrong tries end it until the screen is opened again.
  *  - Pairing gives each phone its own 256-bit token. The TV keeps only a hash of it.
+ *  - Once a phone has used its token over the encrypted connection, the token is refused on the plain one.
  *  - Wrong codes and wrong tokens never affect phones that are already paired.
  *  - The TV proves to a phone that it knows it ([proof]) before the phone sends its token.
  */
@@ -28,6 +28,7 @@ class PhoneAuth(
         internal val hash: String,
         internal val proofKey: String,
         internal val via: String,   // id of the browser that opened the app and passed the pairing on, or ""
+        val secure: Boolean,        // uses the encrypted connection; the token counts only there
     )
 
     sealed class Result {
@@ -62,7 +63,7 @@ class PhoneAuth(
     // ------------------------------------------------------------------ pairing
 
     /** [secret] is the code typed or scanned, or a ticket from [ticketFor]. [old] is the token this phone had, if any. */
-    @Synchronized fun pair(secret: String, name: String, old: String? = null): Result {
+    @Synchronized fun pair(secret: String, name: String, old: String? = null, secure: Boolean = false): Result {
         var via = ""
         if (secret.length > 6) {
             via = passOn.take(secret) ?: return Result.Wrong
@@ -71,18 +72,18 @@ class PhoneAuth(
             val w = window ?: return Result.Closed
             if (w.wrong >= MAX_WRONG) return Result.Locked
             if (now() >= w.until) return Result.Closed
-            if (!same(w.code, secret)) {
+            if (!Proof.same(w.code, secret)) {
                 w.wrong++
                 return if (w.wrong >= MAX_WRONG) Result.Locked else Result.Wrong
             }
         }
         // A phone that pairs again takes the place of its old entry.
-        val replaced = find(old)?.id
+        val replaced = find(old, secure)?.id
         val rest = list.filter { it.id != replaced && (via.isEmpty() || it.via != via) }
         if (rest.size >= MAX_PHONES) return Result.Full
         if (via.isEmpty()) window = null   // a code works once
         val token = hex(32)
-        val p = Phone(hex(8), cleanName(name), date(), tokenHash(token), proofKey(token), via)
+        val p = Phone(hex(8), cleanName(name), date(), tokenHash(token), Proof.key(token), via, secure)
         save(rest + p)
         return Result.Paired(p, token)
     }
@@ -97,13 +98,17 @@ class PhoneAuth(
 
     @Synchronized fun phones(): List<Phone> = list
 
-    /** The phone this token belongs to, or null. */
-    @Synchronized fun find(token: String?): Phone? {
+    /** The phone this token belongs to, or null. [secure]: it came over the encrypted connection. */
+    @Synchronized fun find(token: String?, secure: Boolean = false): Phone? {
         if (token == null || token.length != 64) return null
         val h = tokenHash(token)
         var hit: Phone? = null
-        for (p in list) if (same(p.hash, h)) hit = p   // always looks at all of them
-        return hit
+        for (p in list) if (Proof.same(p.hash, h)) hit = p   // always looks at all of them
+        val p = hit ?: return null
+        if (p.secure == secure) return p
+        if (!secure) return null
+        // A phone app that was just updated: from now on its token is worthless to anyone who reads the plain connection.
+        return Phone(p.id, p.name, p.pairedAt, p.hash, p.proofKey, p.via, true).also { new -> save(list.map { if (it === p) new else it }) }
     }
 
     @Synchronized fun knows(id: String) = list.any { it.id == id }
@@ -114,20 +119,19 @@ class PhoneAuth(
     @Synchronized fun removeAll() = save(emptyList())
 
     /**
-     * Proof that this TV is paired with one of the phone ids in [ids] (comma separated): that id and a
-     * signature over the phone's random number and the TV's address. The address is in it so that another
-     * device can't pass the answer on as its own.
+     * Proof that this TV is paired with one of the phone ids in [ids] (comma separated): that id and what
+     * [sign] makes with the secret shared with that phone, see [Proof].
      */
-    @Synchronized fun proof(ids: String, nonce: String, address: String): Pair<String, String>? {
-        if (nonce.length !in 16..64) return null
+    @Synchronized fun proof(ids: String, nonce: String, sign: (key: String) -> String): Pair<String, String>? {
+        if (!NONCE.matches(nonce)) return null
         val wanted = ids.split(',').take(10)
         val p = list.firstOrNull { it.id in wanted } ?: return null
-        return p.id to sign(p.proofKey, nonce, address)
+        return p.id to sign(p.proofKey)
     }
 
     private fun save(l: List<Phone>) {
         list = l
-        write(l.joinToString("\n") { listOf(it.id, it.name, it.pairedAt, it.hash, it.proofKey, it.via).joinToString("\t") })
+        write(l.joinToString("\n") { listOf(it.id, it.name, it.pairedAt, it.hash, it.proofKey, it.via, if (it.secure) "tls" else "").joinToString("\t") })
     }
 
     private fun newCode() = "%06d".format(java.util.Locale.ROOT, random.nextInt(1_000_000))
@@ -138,29 +142,19 @@ class PhoneAuth(
         const val MAX_WRONG = 5
         const val MAX_PHONES = 20
         private const val TICKET_MS = 2 * 60_000L
+        private val NONCE = Regex("[0-9a-f]{16,64}")
 
         private fun parse(s: String?): List<Phone> = s.orEmpty().lines().mapNotNull { line ->
             val f = line.split('\t')
-            if (f.size != 6 || f[3].length != 64) null
-            else Phone(f[0], f[1], f[2].toLongOrNull() ?: 0, f[3], f[4], f[5])
+            if (f.size < 6 || f[3].length != 64) null
+            else Phone(f[0], f[1], f[2].toLongOrNull() ?: 0, f[3], f[4], f[5], f.getOrNull(6) == "tls")
         }
 
         fun cleanName(s: String) = s.map { if (it.isISOControl() || it.isWhitespace()) ' ' else it }.joinToString("")
             .trim().replace(Regex(" +"), " ").take(40).ifEmpty { "Phone" }
 
-        // The phone app has the same two (TvProof.kt). Neither can be turned back into the token.
-        fun tokenHash(token: String) = sha("orbit-token|$token")
-        fun proofKey(token: String) = sha("orbit-proof|$token")
-
-        fun sign(proofKey: String, nonce: String, address: String): String {
-            val mac = Mac.getInstance("HmacSHA256")
-            mac.init(SecretKeySpec(proofKey.toByteArray(), "HmacSHA256"))
-            return mac.doFinal("$nonce|$address".toByteArray()).toHex()
-        }
-
-        private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).toHex()
-        private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
-        internal fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+        /** Can't be turned back into the token. */
+        fun tokenHash(token: String) = Proof.sha256("orbit-token|$token".toByteArray())
     }
 }
 
@@ -170,15 +164,15 @@ class Tickets(private val now: () -> Long, private val ttl: Long, private val ra
     private var entries = listOf<Entry>()
 
     @Synchronized fun issue(value: String): String {
-        val secret = ByteArray(16).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val secret = ByteArray(16).also { random.nextBytes(it) }.toHex()
         entries = (valid() + Entry(secret, value, now() + ttl)).takeLast(50)
         return secret
     }
 
-    @Synchronized fun get(secret: String): String? = valid().firstOrNull { PhoneAuth.same(it.secret, secret) }?.value
+    @Synchronized fun get(secret: String): String? = valid().firstOrNull { Proof.same(it.secret, secret) }?.value
 
     /** Like [get], but works once. */
-    @Synchronized fun take(secret: String): String? = get(secret)?.also { entries = valid().filter { !PhoneAuth.same(it.secret, secret) } }
+    @Synchronized fun take(secret: String): String? = get(secret)?.also { entries = valid().filter { !Proof.same(it.secret, secret) } }
 
     private fun valid() = now().let { t -> entries.filter { it.until > t } }
 }

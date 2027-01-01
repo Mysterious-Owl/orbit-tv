@@ -31,12 +31,11 @@ import android.view.Surface
 import android.view.WindowManager
 import java.io.BufferedOutputStream
 import java.io.DataOutputStream
-import java.net.InetSocketAddress
 import java.net.Socket
 
 /**
  * Shares this phone's screen (and sound, Android 10+) with the Orbit TV.
- * Screen -> hardware H.264 encoder -> one TCP connection to the TV (port 8081, see Cast.kt on the TV).
+ * Screen -> hardware H.264 encoder -> one encrypted connection to the TV (see Cast.kt on the TV).
  */
 class ScreenShareService : Service() {
 
@@ -44,7 +43,6 @@ class ScreenShareService : Service() {
         private const val TAG = "OrbitShare"
         private const val CHANNEL = "share"
         private const val ID = 11
-        private const val PORT = 8081
         private const val MAX_SIZE = 1280            // TV is 1280x720: no point sending more
         @Volatile var state = "off"                  // off / connecting / on
         @Volatile var message = ""
@@ -64,7 +62,6 @@ class ScreenShareService : Service() {
     private var out: DataOutputStream? = null
     @Volatile private var active = false
     private var withAudio = false
-    private var lastPortrait: Boolean? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,7 +72,7 @@ class ScreenShareService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "stop") { finish("Stopped"); return START_NOT_STICKY }
+        if (intent?.action == "stop") { finish("Stopped"); stopSelf(); return START_NOT_STICKY }
         if (active) return START_NOT_STICKY
         val code = intent?.getIntExtra("code", 0) ?: 0
         @Suppress("DEPRECATION")
@@ -103,35 +100,22 @@ class ScreenShareService : Service() {
 
     private fun connectAndStart() {
         val tv = TvStore.current(this) ?: return finish("No TV connected")
-        val access = TvApi.access(this, tv)   // the TV proves who it is first
-        val token = access.token ?: return finish(access.error)
-        try {
-            val s = Socket()
-            s.connect(InetSocketAddress(tv.host, PORT), 5000)
-            s.tcpNoDelay = true
-            s.sendBufferSize = 512 * 1024
-            s.getOutputStream().write("ORBITCAST 2 $token ${Build.MODEL.replace('\n', ' ')}\n".toByteArray())
-            val reply = StringBuilder()
-            val input = s.getInputStream()
-            s.soTimeout = 5000
-            while (true) { val c = input.read(); if (c < 0 || c == '\n'.code) break; reply.append(c.toChar()) }
-            if (reply.toString() != "OK") {
-                s.close()
-                return finish(reply.removePrefix("ERR ").toString().ifBlank { "The TV did not answer. Update Orbit on the TV." })
-            }
+        val error = TvApi.cast(this) { s ->
             socket = s
             out = DataOutputStream(BufferedOutputStream(s.getOutputStream(), 64 * 1024))
             startSender()
-        } catch (e: Exception) {
-            return finish("Can't reach ${tv.name}: ${e.message}")
         }
+        if (error != null) return finish(error)
+        // Stopped by the user while it was connecting.
+        val mp = projection
+        if (!active || mp == null) { try { socket?.close() } catch (_: Exception) {}; return }
 
         bitrate = 3_000_000; waitKey = false
         lastRaise = android.os.SystemClock.elapsedRealtime(); lastSqueeze = 0
         val (w, h, dpi) = size()
         val pipe = VideoPipe(w, h)
         video = pipe
-        display = projection!!.createVirtualDisplay("Orbit share", w, h, dpi,
+        display = mp.createVirtualDisplay("Orbit share", w, h, dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, pipe.surface, null, handler)
         // Follow rotation: a landscape video on the phone becomes a full-screen picture on the TV.
         getSystemService(DisplayManager::class.java).registerDisplayListener(rotation, handler)
@@ -165,7 +149,6 @@ class ScreenShareService : Service() {
         val scale = minOf(1f, MAX_SIZE.toFloat() / maxOf(m.widthPixels, m.heightPixels))
         val w = ((m.widthPixels * scale).toInt() / 16) * 16
         val h = ((m.heightPixels * scale).toInt() / 16) * 16
-        lastPortrait = h > w
         return Triple(w, h, m.densityDpi)
     }
 
@@ -375,7 +358,8 @@ class ScreenShareService : Service() {
         queue.clear(); queue.offer(BYE)
         sender?.let { if (it !== Thread.currentThread()) try { it.join(500) } catch (_: Exception) {} }
         sender = null
-        try { socket?.close() } catch (_: Exception) {}
+        val s = socket; socket = null
+        Thread { try { s?.close() } catch (_: Exception) {} }.start()   // says goodbye over the network: not on the main thread
         video?.stop(); video = null
         try { display?.release() } catch (_: Exception) {}
         display = null

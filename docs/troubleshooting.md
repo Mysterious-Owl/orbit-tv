@@ -17,7 +17,7 @@ TV not connected (...). Is it on, on Wi-Fi, with USB debugging on?
 - Phone on the **same Wi-Fi** as the TV (not mobile data, not a guest network).
 - Orbit Settings → Phone remote = **On**.
 - The TV IP changed: press **Phone** on the Orbit home screen and scan the new code. The phone app finds the TV by itself.
-- Check from the PC: `Invoke-WebRequest http://192.168.1.50:8080/api/ping` should return `{"ok":true}`.
+- Check from the PC: `Invoke-WebRequest http://192.168.1.50:8080/api/ping` should return `{"ok":true,...}`.
 
 ## The phone has to pair again / the code is refused
 

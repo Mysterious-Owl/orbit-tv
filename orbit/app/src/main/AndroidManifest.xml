@@ -20,12 +20,14 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="dev.orbit.launcher.permission.INTERNAL" />
 
+    <!-- usesCleartextTraffic: Orbit Browser also opens http:// pages, e.g. router settings. -->
     <application
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Orbit">
 
         <activity
@@ -161,6 +163,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <receiver android:name="dev.orbit.shared.UpdateReceiver" android:exported="false" />
     </application>
 </manifest>
