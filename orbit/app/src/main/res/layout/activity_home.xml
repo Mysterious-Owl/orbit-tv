@@ -88,27 +88,12 @@
         android:paddingStart="38dp"
         android:paddingEnd="38dp" />
 
-    <LinearLayout
+    <TextView
+        style="@style/Orbit.Section"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="44dp"
-        android:orientation="horizontal">
-
-        <TextView
-            style="@style/Orbit.Section"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/all_apps" />
-
-        <TextView
-            android:id="@+id/pressDown"
-            style="@style/Orbit.Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/press_down"
-            android:textColor="@color/text_dim" />
-    </LinearLayout>
+        android:text="@string/all_apps" />
 
     <!-- 6 columns of 147dp: 129dp tiles, 18dp apart. The padding leaves room for the highlight. -->
     <androidx.recyclerview.widget.RecyclerView

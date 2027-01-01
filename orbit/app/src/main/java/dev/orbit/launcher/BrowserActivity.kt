@@ -60,7 +60,8 @@ import kotlin.math.min
  *
  *  - Arrows move a mouse cursor, OK clicks (hold OK + arrows to drag), the
  *    cursor scrolls the page at the screen edges. Back goes back.
- *  - youtube.com/tv runs in "TV mode": no cursor, arrows go straight to the page.
+ *  - youtube.com/tv runs in "TV mode": arrows go straight to the page. The phone's touchpad still moves
+ *    the pointer there, and Menu switches the arrows between YouTube and the pointer.
  *  - Ads: host blocklist ([AdBlock]) and a YouTube ad script ([YouTubeAds]).
  *  - Memory guard: if the TV runs low on memory the page is stopped before
  *    Android starts killing system processes (which made the TV restart with Firefox).
@@ -85,6 +86,7 @@ class BrowserActivity : Activity() {
     private var customView: View? = null
     private var customCallback: WebChromeClient.CustomViewCallback? = null
     private var tvMode = false
+    private var tvPointer = false   // TV mode: the arrows move the pointer (Menu turns it on and off)
     private var uaIsTv = false
     private lateinit var normalUa: String
 
@@ -415,6 +417,7 @@ class BrowserActivity : Activity() {
 
     private fun setTvMode(on: Boolean) {
         tvMode = on
+        tvPointer = false
         bar.visibility = if (on) View.GONE else View.VISIBLE
         if (on || offline.showing) cursor.hide() else cursor.show()
         resetCursorTimer()
@@ -513,11 +516,14 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
                 return true
             }
             KeyEvent.KEYCODE_MENU -> {
-                if (!down) focusUrlBar()
+                if (!down) { if (tvMode) toggleTvPointer() else focusUrlBar() }
                 return true
             }
         }
-        if (tvMode) return super.dispatchKeyEvent(e)
+        if (tvMode && !tvPointer) {
+            if (down) cursor.hide()
+            return super.dispatchKeyEvent(e)
+        }
 
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
@@ -573,6 +579,15 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
         if (web.canGoBack()) web.goBack() else if (web.url != START_URL) showStart() else finish()
     }
 
+    private fun toggleTvPointer() {
+        if (offline.showing) return
+        tvPointer = !tvPointer
+        held.clear()
+        if (tvPointer) { cursor.show(); hover() } else cursor.hide()
+        resetCursorTimer()
+        toast(if (tvPointer) "Pointer on: arrows move it, OK clicks. Menu turns it off" else "Pointer off: arrows move in YouTube")
+    }
+
     private fun focusUrlBar() {
         if (tvMode) return
         urlBar.requestFocus()
@@ -622,8 +637,23 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
         val overX = cursor.cx + dx - nx
         val overY = cursor.cy + dy - ny
         cursor.moveTo(nx, ny)
-        if (touchDown) touch(MotionEvent.ACTION_MOVE)
+        if (touchDown) touch(MotionEvent.ACTION_MOVE) else if (tvMode) hover()
         if (overX != 0f || overY != 0f) scroll(overX * 2.5f, overY * 2.5f)
+    }
+
+    /** Tells the page where the pointer is, like a real mouse. */
+    private fun hover() = mouse(MotionEvent.ACTION_HOVER_MOVE)
+
+    private fun mouse(action: Int, wheelX: Float = 0f, wheelY: Float = 0f) {
+        val now = SystemClock.uptimeMillis()
+        val props = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+        val at = MotionEvent.PointerCoords().apply {
+            x = cursor.cx; y = cursor.cy
+            setAxisValue(MotionEvent.AXIS_HSCROLL, wheelX); setAxisValue(MotionEvent.AXIS_VSCROLL, wheelY)
+        }
+        val ev = MotionEvent.obtain(now, now, action, 1, arrayOf(props), arrayOf(at), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        root.dispatchGenericMotionEvent(ev)
+        ev.recycle()
     }
 
     private fun scroll(dx: Float, dy: Float) {
@@ -637,6 +667,11 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
 
     private fun flushScroll() {
         if (pendingScrollX == 0f && pendingScrollY == 0f) return
+        if (tvMode) {   // nothing to scroll there: YouTube moves its rows itself when the wheel turns
+            mouse(MotionEvent.ACTION_SCROLL, pendingScrollX / (64 * dp), -pendingScrollY / (64 * dp))
+            pendingScrollX = 0f; pendingScrollY = 0f
+            return
+        }
         val webTop = web.top + (web.parent as View).top
         val x = (cursor.cx / dp).toInt()
         val y = ((cursor.cy - webTop).coerceAtLeast(0f) / dp).toInt()
@@ -674,7 +709,6 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
     private fun resetCursorTimer() {
         handler.removeCallbacks(hideCursor)
         handler.removeCallbacks(hideCursorFullscreen)
-        if (tvMode) return
         handler.postDelayed(if (customView != null) hideCursorFullscreen else hideCursor,
             if (customView != null) 2500 else 8000)
     }
@@ -684,8 +718,8 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
     private val cmdReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.getStringExtra("cmd")) {
-                "move" -> if (question == null) if (!tvMode && !offline.showing) moveCursor(i.getFloatExtra("dx", 0f) * dp, i.getFloatExtra("dy", 0f) * dp)
-                "click" -> if (question != null) toast("Use the arrows and OK") else if (!tvMode && !offline.showing) { cursor.show(); tap() } else key("ok")
+                "move" -> if (question == null) if (!offline.showing) moveCursor(i.getFloatExtra("dx", 0f) * dp, i.getFloatExtra("dy", 0f) * dp)
+                "click" -> if (question != null) toast("Use the arrows and OK") else if (!offline.showing && (!tvMode || tvPointer || cursor.visible)) { cursor.show(); tap() } else key("ok")
                 "scroll" -> scrollDirect(i.getFloatExtra("dx", 0f) * dp, i.getFloatExtra("dy", 0f) * dp)
                 "key" -> key(i.getStringExtra("key") ?: "")
                 "text" -> typeText(i.getStringExtra("text") ?: "", i.getBooleanExtra("enter", false), i.getBooleanExtra("append", false))
@@ -704,12 +738,13 @@ Use &#9734; in the top bar to bookmark a page. Ads blocked from ${AdBlock.count}
         flushScroll()
     }
 
-    /** Remote arrow/OK/Back: TV mode sends real keys to the page, otherwise they move the cursor. */
+    /** Remote arrow/OK/Back: TV mode sends real keys to the page (unless the pointer is on), otherwise they move the cursor. */
     private fun key(k: String) {
         question?.let { answer(it, k); return }
         if (k == "back") { onBack(false); return }
         if (offline.showing && !urlBar.hasFocus()) { offline.key(k); return }
-        if (tvMode || urlBar.hasFocus()) {
+        if ((tvMode && !tvPointer) || urlBar.hasFocus()) {
+            if (tvMode) cursor.hide()
             val code = when (k) {
                 "up" -> KeyEvent.KEYCODE_DPAD_UP; "down" -> KeyEvent.KEYCODE_DPAD_DOWN
                 "left" -> KeyEvent.KEYCODE_DPAD_LEFT; "right" -> KeyEvent.KEYCODE_DPAD_RIGHT

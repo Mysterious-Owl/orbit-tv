@@ -43,10 +43,9 @@
   .pad .left { left:0; top:33.5%; } .pad .right { right:0; top:33.5%; }
   .pad .ok { top:33%; left:33%; width:34%; height:34%; background:var(--accent); color:#0b1020; font-size:20px; font-weight:700; }
   .pad .ok:active { background:#a9caff; }
-  /* Remote tab: everything you press sits at the bottom, where the thumb is */
-  #t-remote { --pad:min(65.5vw,264px,36dvh); }
+  #t-remote { --pad:256px; }
   #t-remote .i .f { fill:none; } .keys .btn .i, #playcard .btn .i { margin-top:0; }
-  .thumb { display:grid; gap:14px; margin-top:auto; padding-top:10px; }
+  .thumb { display:grid; gap:14px; }
   .keys { display:flex; gap:10px; } .keys .btn { flex:1; min-width:0; min-height:58px; padding:0 4px; border-radius:20px; } .keys.low .btn { min-height:48px; }
   .keys .btn.tall { flex-direction:column; gap:4px; min-height:62px; font-size:14px; font-weight:500; }
   .keys .btn.tall .i { margin:0; } .keys .btn.tall .i + span { margin:0; }
@@ -105,6 +104,22 @@
   #oldapp { display:none; margin-top:30px; } body.oldapp #oldapp { display:block; }
   #getapp { display:flex; align-items:center; gap:6px; margin:0 0 8px; background:var(--card); border-radius:14px; padding-left:14px; font-size:14px; }
   #getapp span { flex:1; } #getapp button { background:none; border:0; min-height:48px; min-width:44px; padding:0 8px; color:var(--accent); }
+  /* The buttons share whatever height is left (cqh/cqw = % of .space), so any screen is filled and nothing scrolls */
+  .space { flex:1; min-height:0; container-type:size; }
+  .thumb { --pad:min(100cqw - 88px,44cqh); height:100%; display:flex; flex-direction:column; gap:clamp(5px,2.2cqh,14px); }
+  .thumb .keys { flex:5 1 0; min-height:0; } .thumb .keys.low { flex-grow:4; }
+  .thumb .keys .btn { min-height:0; padding:0 4px; border-radius:min(20px,5cqh); }
+  .thumb .keys .btn.tall { font-size:clamp(11px,2.6cqh,15px); gap:clamp(1px,.8cqh,6px); }
+  .thumb .steer { flex:none; max-width:none; gap:16px; } .thumb .rocker { flex:1; }
+  .thumb .i, .thumb .pad button .i { width:clamp(18px,4.2cqh,28px); height:clamp(18px,4.2cqh,28px); }
+  /* Very little height (typing with the keyboard open): the app shortcuts make room */
+  @container (max-height:230px) and (max-width:499px) { .thumb .keys.more { display:none; } .thumb { --pad:min(100cqw - 88px,50cqh); } }
+  /* Phone held sideways: arrows on the left, buttons on the right */
+  @container (min-aspect-ratio:3/2) and (min-width:500px) {
+    .thumb { --pad:min(100cqh,40cqw); display:grid; grid-template:repeat(3,minmax(0,1fr)) / auto minmax(0,1fr); gap:clamp(5px,3cqh,14px) 16px; }
+    .thumb .steer { grid-area:1 / 1 / -1 / 2; align-self:center; } .thumb .rocker { flex:none; }
+    .thumb .i, .thumb .pad button .i { width:24px; height:24px; } .thumb .keys .btn { border-radius:16px; }
+  }
   /* Phone: the Remote tab fits one screen, no scrolling */
   @media (max-width: 999px) {
     body.fit { height:100dvh; overflow:hidden; overscroll-behavior:none; }
@@ -112,12 +127,10 @@
     body.fit main { flex:1; min-height:0; display:flex; flex-direction:column; }
     body.fit #t-touch.on, body.fit #t-remote.on { display:flex; flex-direction:column; flex:1; min-height:0; }
     body.fit { padding-bottom:calc(var(--navh,64px) + 10px); }
-    body.fit #t-remote.on { overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
+    body.fit #t-remote.on { overflow:hidden; }
     body.fit #touch { flex:1; height:auto; min-height:120px; }
   }
-  /* Short screens, or a playing card above the buttons: tighten up so everything still fits */
-  @media (max-width: 999px) and (max-height: 600px) { #t-remote { --pad:min(60vw,31dvh); } .thumb { gap:8px; } .keys .btn, .keys .btn.tall { min-height:48px; font-size:13px; gap:1px; } body.playing #t-remote { --pad:min(60vw,27dvh) !important; } }
-  @media (max-width: 999px) and (max-height: 720px) { body.playing #t-remote { --pad:min(60vw,30dvh); } body.playing .thumb { gap:8px; } body.playing .keys .btn, body.playing .keys .btn.tall { min-height:48px; font-size:13px; gap:1px; } }
+  @media (max-width: 999px) and (orientation: landscape) { body.fit { max-width:none; } body.fit header { margin:0 2px 4px; } }
   .typer { display:flex; gap:8px; margin:14px 0 0; } .typer input { flex:1; min-width:0; }
   .typer .btn { flex:none; padding:0 14px; }
   .chips { display:flex; gap:8px; margin:10px 0; } .chips .btn { flex:1; padding:10px 6px; font-size:14px; }
@@ -179,7 +192,10 @@
     .tab.on:not(#t-screen) { grid-column:1; grid-row:2; }
     .kbd { display:block; }
     main { grid-template-rows:auto 1fr; } #playcard { grid-column:1; grid-row:1; margin-bottom:14px; }
-    #t-remote { --pad:256px; } #t-remote .typer { display:flex; } #typekey { display:none; }
+    #t-remote .typer { display:flex; } #typekey { display:none; }
+    /* The remote fits the window here too */
+    body.fit { height:100dvh; display:flex; flex-direction:column; } body.fit main { flex:1; min-height:0; grid-template-rows:auto minmax(0,1fr); align-items:stretch; }
+    body.fit #t-remote.on { display:flex; flex-direction:column; min-height:0; } .space { max-height:640px; } .thumb .steer { justify-content:center; } .thumb .rocker { max-width:110px; } #t-screen { align-self:start; }
     #toast { bottom:30px; }
     .selcard { left:110px; right:auto; width:min(520px,40vw); bottom:76px; margin:0; }
     #filebar { left:110px; right:auto; width:min(520px,40vw); bottom:16px; border:1px solid #222a3c; border-radius:14px; }
@@ -289,7 +305,7 @@
       <button class="btn primary" onclick="sendText('set', true)" title="Replace the text and press Enter">Send</button>
     </div>
     <p class="hint" id="acc-hint" style="display:none">Arrows, OK, Back and typing need TV Settings &rarr; Device Preferences &rarr; Accessibility &rarr; <b>Orbit phone remote</b> turned on.</p>
-    <div class="thumb">
+    <div class="space"><div class="thumb">
       <div class="keys">
         <button class="btn" data-k="back" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
         <button class="btn" data-k="home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></button>
@@ -315,12 +331,12 @@
         <button class="btn" data-k="forward" aria-label="Fast forward"><svg class="i"><use href="#i-ff"/></svg></button>
         <button class="btn" data-k="menu" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
       </div>
-      <div class="keys">
+      <div class="keys more">
         <button class="btn tall" onclick="launch('dev.orbit.launcher.youtube','YouTube')"><svg class="i"><use href="#i-pp"/></svg><span>YouTube</span></button>
         <button class="btn tall" onclick="launch('dev.orbit.launcher.browser','Browser')"><svg class="i"><use href="#i-globe"/></svg><span>Browser</span></button>
         <button class="btn tall" onclick="launch('com.android.tv','Live TV')"><svg class="i"><use href="#i-tv"/></svg><span>Live TV</span></button>
       </div>
-    </div>
+    </div></div>
     <p class="hint kbd"><b>Keyboard:</b> arrows move, Enter = OK, Esc = Back, Home key or H = Home, Space = play/pause, +/&minus; = volume. Click &ldquo;Type mode&rdquo; to send letters straight to the TV.
       <button class="btn small" id="typemode" onclick="toggleTypeMode()">Type mode: off</button></p>
   </section>
@@ -336,7 +352,7 @@
       <button class="btn" onclick="startPage()" title="Orbit Browser start page"><svg class="i"><use href="#i-home"/></svg><span>Start page</span></button>
       <button class="btn" onclick="openBrowser('https://www.youtube.com/tv')" title="YouTube TV layout"><svg class="i"><use href="#i-yt"/></svg><span>YouTube</span></button>
     </div>
-    <div id="touch">Touchpad for Orbit Browser<br><br>Move a finger to move the cursor &middot; tap to click &middot; two fingers to scroll</div>
+    <div id="touch">Touchpad for Orbit Browser and YouTube<br><br>Move a finger to move the cursor &middot; tap to click &middot; two fingers to scroll</div>
     <div class="row">
       <button class="btn" onclick="key('back')" aria-label="Back"><svg class="i"><use href="#i-bwd"/></svg></button>
       <button class="btn" onclick="br('forward')" aria-label="Forward"><svg class="i"><use href="#i-fwd"/></svg></button>
@@ -594,10 +610,15 @@ document.querySelectorAll('[data-k]').forEach(b => {
   ['pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, stop));
 });
 
+function showTyping(on) {
+  $('t-remote').classList.toggle('typing', on);
+  $('typekey').classList.toggle('on', on); $('typekey').setAttribute('aria-expanded', on);
+}
+showTyping(localStorage.getItem('orbit-typing') === '1');   // stays open until it is closed
 function toggleTyping() {
   buzz();
-  const on = $('t-remote').classList.toggle('typing');
-  $('typekey').classList.toggle('on', on); $('typekey').setAttribute('aria-expanded', on);
+  const on = !$('t-remote').classList.contains('typing');
+  showTyping(on); localStorage.setItem('orbit-typing', on ? '1' : '0');
   if (on) $('text').focus(); else $('text').blur();
 }
 async function launch(pkg, label) {
@@ -850,7 +871,7 @@ async function loadApps() {
     const j = await api('/api/apps');
     const byPkg = Object.fromEntries(j.apps.map(a => [a.pkg, a]));
     $('favs').replaceChildren(...j.favourites.filter(p => byPkg[p]).map(p => appTile(byPkg[p])));
-    $('apps').replaceChildren(...j.apps.map(appTile));
+    $('apps').replaceChildren(...j.apps.filter(a => !j.favourites.includes(a.pkg)).map(appTile));
     appsLoaded = true;
   } catch (e) { toast(e.message); }
 }

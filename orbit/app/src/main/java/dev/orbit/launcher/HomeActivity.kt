@@ -96,10 +96,6 @@ class HomeActivity : Activity() {
             itemAnimator = null
             // Rows scrolled away must not draw over the title and favourites above.
             addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.clipBounds = Rect(0, 0, r - l, b - t) }
-            // "Press down" is only useful until you are there.
-            viewTreeObserver.addOnGlobalFocusChangeListener { _, _ ->
-                this@HomeActivity.findViewById<TextView>(R.id.pressDown).visibility = if (hasFocus()) View.INVISIBLE else View.VISIBLE
-            }
         }
 
         registerReceiver(timeReceiver, IntentFilter().apply {

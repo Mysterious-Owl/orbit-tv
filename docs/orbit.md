@@ -14,7 +14,7 @@ APK size: ~480 KB. RAM: home ~20 MB; the browser only while open (~160–250 MB,
 
 - **Top bar:** clock and date, **Inputs**, **Phone** (pairing code), **Settings**.
 - **Favourites:** a row of large coloured tiles with your chosen apps. Defaults: YouTube, Browser, Files, Live TV, YouTube app. Anything connected (HDMI/AV with a signal, USB drives) comes at the end of the row.
-- **All apps:** every other launchable app, A–Z, 6 per row. Favourites are not repeated here. The two old Gallery apps are hidden; Files replaces them, and they can be shown again in Settings → Hidden apps.
+- **All apps:** every other launchable app, A–Z, 6 per row. Favourites are not repeated here. The two old Gallery apps are turned off and hidden; Files replaces them (to undo, see [tv-changes.md](tv-changes.md#2-disabled-apps-still-installed-switched-off)).
 - **App options:** hold **OK** on a tile, or press **Menu**:
   - Add to / Remove from favourites, Move left / right (in Favourites)
   - Hide this app
@@ -36,7 +36,7 @@ A browser built on the TV's own WebView (Chrome 138 engine), made for 1 GB of RA
 
 - **Top bar:** ← → ⟳ ⌂ (start page), address box, ☆ bookmark, ✕ close.
 - **Start page:** YouTube (TV layout), YouTube, Google, Wikipedia and your bookmarks.
-- **YouTube TV layout** (`youtube.com/tv`): the big-screen YouTube made for remotes. The browser switches to "TV mode" there: no cursor, the arrows and OK go straight to YouTube, and Back is YouTube's Back. Hold Back to leave. Uses ~215–245 MB. You can watch as a guest or sign in with your phone (yt.be/activate).
+- **YouTube TV layout** (`youtube.com/tv`): the big-screen YouTube made for remotes. The browser switches to "TV mode" there: the arrows and OK go straight to YouTube, and Back is YouTube's Back. For a mouse pointer, use the phone's **Touch** tab, or press **Menu** to make the arrows move the pointer (Menu again to go back). Push the pointer past the top or bottom edge to scroll. Hold Back to leave. Uses ~215–245 MB. You can watch as a guest or sign in with your phone (yt.be/activate).
 - **Ad blocking:**
   - Requests to ~2,000 ad/tracker sites are blocked: a built-in list plus Peter Lowe's list, updated weekly.
   - On YouTube, a script removes ads from the player data and skips/mutes any ad that still plays.
@@ -150,10 +150,10 @@ If the TV doesn't answer, the app shows **Try again** / **Choose another TV**. I
 
 | Tab | Does |
 |---|---|
-| **Remote** | All buttons at the bottom, for one thumb: Back, Home, keyboard; arrows + OK with volume and Mute beside them; rewind/play-pause/forward, Menu; YouTube, Browser, Live TV. Hold an arrow or volume to repeat. The keyboard button opens the **Type on the TV** box: Send = replace the text + Enter, Add = append. While Orbit's own player plays, its card is at the top (tap the title for position and previous/next/repeat/stop) |
+| **Remote** | The buttons fill the screen, whatever its size, and never scroll: Back, Home, keyboard; arrows + OK with volume and Mute beside them; rewind/play-pause/forward, Menu; YouTube, Browser, Live TV. Hold an arrow or volume to repeat. The keyboard button opens the **Type on the TV** box: Send = replace the text + Enter, Add = append; it stays open until you press the button again. While Orbit's own player plays, its card is at the top (tap the title for position and previous/next/repeat/stop) |
 | **Touch** | Top: link/search box + **Open**, then **Address bar** (selects the TV browser's address bar; it gets a blue ring), **Start page** (the browser's home; opens the browser if closed) and **YouTube** (TV layout). Middle: touchpad (move = cursor, tap = click, two fingers = scroll). Bottom: back / forward / reload / close, and a typing box: **Type** puts the text in, **↵** types + Enter (empty box = just Enter). Text goes to the address bar if selected, else the box selected on the page, else (YouTube TV layout and other-site frames) as key presses; with nothing selected on a normal page it opens as a link/search |
 | **Screen** | Live picture of the TV; tap = tap on the TV, swipe = swipe. **Landscape** = full-screen sideways view with Back/Home/play/volume on the side (phone Back exits). **Speed**: Normal (~0.9 pictures/s), Fast (~1.7/s, measured), Saver. Needs the Agent. Protected video (Netflix-type) is black |
-| **Apps** | Recent apps on the TV; inputs (green dot = signal; tap to switch), favourites and all apps; tap to open |
+| **Apps** | Recent apps on the TV; inputs (green dot = signal; tap to switch), favourites and all other apps; tap to open |
 | **Files** | Browse TV storage, Received files and USB drives with photo/video previews. Bar at the bottom: path, ← folder above, ↑ upload here, ▶ box = open on the TV after upload (remembered). Tap a file: Play/Open on the TV, Download to this device, Delete. **Playlists:** tap the circles next to videos/songs (numbers = play order), set repeat (off / all / one) and shuffle, then **Play**; or **Play all** for the folder. While something plays, a player card shows title, position and ⏮ ⏯ ⏭ repeat ⏹. On the TV remote: OK = pause, ←/→ = 10 s, ↑/↓ = previous/next |
 | **System** | Free memory and **Clear RAM**; running apps with MB and **Close**; storage (free space, Received folder size); biggest apps. Full control status + Connect. **Forget this TV**. In the phone app: notification remote switch and Switch TV |
 
